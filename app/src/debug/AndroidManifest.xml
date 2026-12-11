@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Permit RTL gallery review without enabling mirroring across release
+         screens before those screens have been reviewed. -->
+    <application android:supportsRtl="true">
+        <activity android:name="io.github.abdurazaaqmohammed.plugins.ipc.TerminalPluginTestActivity" android:exported="false" />
+
+        <!-- Debug-only lifecycle host for ThemePackPalette / ThemeRegistry
+             instrumented coverage. Declared in the debug source set (NOT the
+             androidTest manifest) because androidTest-manifest components
+             merge into the test APK's own package and cannot be resolved or
+             launched from the app process the instrumentation runs in.
+             exported=false; launched only by the in-process test. -->
+        <activity
+            android:name="io.github.abdurazaaqmohammed.ui.common.theme.ThemePackPaletteTestActivity"
+            android:exported="false" />
+
+        <!-- Debug-only reference page for the shared Material control layer.
+             No launcher icon: start it from adb or instrumentation. -->
+        <activity
+            android:name="io.github.abdurazaaqmohammed.ui.common.components.gallery.ComponentGalleryActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MyApp.System" />
+
+        <!-- Debug-only reference form for FormPageScaffold. Reached from the
+             gallery toolbar menu; no production settings or data. -->
+        <activity
+            android:name="io.github.abdurazaaqmohammed.ui.common.components.gallery.FormReferenceActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MyApp.System" />
+
+        <!-- Debug-only reference list for ListPageScaffold. Reached from the
+             gallery toolbar menu; no production settings or data. -->
+        <activity
+            android:name="io.github.abdurazaaqmohammed.ui.common.components.gallery.ListReferenceActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MyApp.System" />
+
+    </application>
+
+</manifest>

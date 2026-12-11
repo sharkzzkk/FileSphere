@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="1dp"
+
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <View
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+             />
+
+        <io.github.ratul.topactivity.ui.OutlinedTextView
+            android:id="@+id/item_package_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingStart="3dp"
+            android:paddingEnd="3dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/copy_pkg"
+            android:layout_width="@dimen/popupWindowCopyIconSize"
+            android:layout_height="@dimen/popupWindowCopyIconSize"
+            android:layout_gravity="center"
+            android:layout_marginStart="4dp"
+            android:background="?selectableItemBackground"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overlay_copy" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <View
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+             />
+
+        <io.github.ratul.topactivity.ui.OutlinedTextView
+            android:id="@+id/item_class_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_weight="1"
+            android:paddingStart="3dp"
+            android:paddingEnd="3dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:textColor="#F5F5F5"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/copy_cls"
+            android:layout_width="@dimen/popupWindowCopyIconSize"
+            android:layout_height="@dimen/popupWindowCopyIconSize"
+            android:layout_gravity="center"
+            android:layout_marginStart="4dp"
+            android:background="?selectableItemBackground"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overlay_copy" />
+    </LinearLayout>
+
+</LinearLayout>

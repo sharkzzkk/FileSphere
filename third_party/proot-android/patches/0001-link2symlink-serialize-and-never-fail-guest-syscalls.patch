@@ -1,0 +1,192 @@
+--- a/src/extension/link2symlink/link2symlink.c
++++ b/src/extension/link2symlink/link2symlink.c
+@@ -18,8 +18,44 @@
+ #include "arch.h"
+ #include "attribute.h"
+ 
++#include <pthread.h>
++
+ #define STRLEN(V) (sizeof(V) - 1)
+ 
++/* The host side bookkeeping of this extension rewrites paths in the namespace of
++ * the host without any synchronization.  Two tracees (threads) touching the same
++ * intermediate file at the same time therefore make one of them fail with
++ * ENOENT, and that errno is handed back to the guest.  Every mutation below is
++ * serialized with this mutex.  */
++static pthread_mutex_t l2s_mutex = PTHREAD_MUTEX_INITIALIZER;
++
++static int l2s_rename(const char *from, const char *to)
++{
++	int status;
++	pthread_mutex_lock(&l2s_mutex);
++	status = rename(from, to);
++	pthread_mutex_unlock(&l2s_mutex);
++	return status;
++}
++
++static int l2s_unlink(const char *path)
++{
++	int status;
++	pthread_mutex_lock(&l2s_mutex);
++	status = unlink(path);
++	pthread_mutex_unlock(&l2s_mutex);
++	return status;
++}
++
++static int l2s_symlink(const char *target, const char *path)
++{
++	int status;
++	pthread_mutex_lock(&l2s_mutex);
++	status = symlink(target, path);
++	pthread_mutex_unlock(&l2s_mutex);
++	return status;
++}
++
+ /* .XXXX.YYYY */
+ #define SUFFIX_LEN 10
+ 
+@@ -136,7 +172,7 @@
+ 
+ 		strcpy(final, intermediate);
+ 		strcat(final, ".0002");
+-		status = rename(original, final);
++		status = l2s_rename(original, final);
+ 		if (status < 0)
+ 			return status;
+ 		status = notify_extensions(tracee, LINK2SYMLINK_RENAME, (intptr_t) original, (intptr_t) final);
+@@ -144,14 +180,23 @@
+ 			return status;
+ 
+ 		/* Symlink the intermediate to the final file.  */
+-		status = symlink(final, intermediate);
+-		if (status < 0)
++		status = l2s_symlink(final, intermediate);
++		if (status < 0) {
++			/* The content was already moved: restore it instead of losing it.  */
++			l2s_rename(final, original);
++			notify_extensions(tracee, LINK2SYMLINK_RENAME, (intptr_t) final, (intptr_t) original);
+ 			return status;
++		}
+ 
+ 		/* Symlink the original path to the intermediate one.  */
+-		status = symlink(intermediate, original);
+-		if (status < 0)
++		status = l2s_symlink(intermediate, original);
++		if (status < 0) {
++			/* Restore the original file and drop the intermediate symlink.  */
++			l2s_unlink(intermediate);
++			l2s_rename(final, original);
++			notify_extensions(tracee, LINK2SYMLINK_RENAME, (intptr_t) final, (intptr_t) original);
+ 			return status;
++		}
+ 	} else {
+ 		/*Move the original content to new location, by incrementing count at end of path. */
+ 		size = my_readlink(intermediate, final);
+@@ -164,7 +209,7 @@
+ 		strncpy(new_final, final, strlen(final) - 4);
+ 		sprintf(new_final + strlen(final) - 4, "%04d", link_count);
+ 
+-		status = rename(final, new_final);
++		status = l2s_rename(final, new_final);
+ 		if (status < 0)
+ 			return status;
+ 		status = notify_extensions(tracee, LINK2SYMLINK_RENAME, (intptr_t) final, (intptr_t) new_final);
+@@ -172,10 +217,10 @@
+ 			return status;
+ 		strcpy(final, new_final);
+ 		/* Symlink the intermediate to the final file.  */
+-		status = unlink(intermediate);
++		status = l2s_unlink(intermediate);
+ 		if (status < 0)
+ 			return status;
+-		status = symlink(final, intermediate);
++		status = l2s_symlink(final, intermediate);
+ 		if (status < 0)
+ 			return status;
+ 	}
+@@ -221,8 +266,11 @@
+ 		return 0;
+ 
+ 	size = my_readlink(original, intermediate);
+-	if (size < 0)
+-		return size;
++	if (size < 0) {
++		/* The link disappeared concurrently: there is nothing to decrement.  */
++		VERBOSE(tracee, 1, "link2symlink: readlink of \"%s\" failed: %s", original, strerror(errno));
++		return 0;
++	}
+ 
+ 	name = strrchr(intermediate, '/');
+ 	if (name == NULL)
+@@ -251,34 +299,52 @@
+ 		strncpy(new_final, final, strlen(final) - 4);
+ 		sprintf(new_final + strlen(final) - 4, "%04d", link_count);
+ 
+-		status = rename(final, new_final);
+-		if (status < 0)
+-			return status;
++		/* The bookkeeping below is best effort.  Reporting a failure of this
++		 * internal bookkeeping to the guest cancels an unrelated rename() or
++		 * unlink() that already succeeded: this is how npm's cacache ends up
++		 * with ENOENT on a file that does exist.  */
++		status = l2s_rename(final, new_final);
++		if (status < 0) {
++			VERBOSE(tracee, 1, "link2symlink: rename of \"%s\" failed: %s", final, strerror(errno));
++			return 0;
++		}
+ 		status = notify_extensions(tracee, LINK2SYMLINK_RENAME, (intptr_t) final, (intptr_t) new_final);
+-		if (status < 0)
+-			return status;
++		if (status < 0) {
++			VERBOSE(tracee, 1, "link2symlink: rename notification failed: %s", strerror(errno));
++			return 0;
++		}
+ 
+ 		strcpy(final, new_final);
+ 
+ 		/* Symlink the intermediate to the final file.  */
+-		status = unlink(intermediate);
+-		if (status < 0)
+-			return status;
++		status = l2s_unlink(intermediate);
++		if (status < 0) {
++			VERBOSE(tracee, 1, "link2symlink: unlink of \"%s\" failed: %s", intermediate, strerror(errno));
++			return 0;
++		}
+ 
+-		status = symlink(final, intermediate);
+-		if (status < 0)
+-			return status;
++		status = l2s_symlink(final, intermediate);
++		if (status < 0) {
++			VERBOSE(tracee, 1, "link2symlink: symlink of \"%s\" failed: %s", intermediate, strerror(errno));
++			return 0;
++		}
+ 	} else {
+ 		/* If it is the last, delete the intermediate and final */
+-		status = unlink(intermediate);
+-		if (status < 0)
+-			return status;
+-		status = unlink(final);
+-		if (status < 0)
+-			return status;
++		status = l2s_unlink(intermediate);
++		if (status < 0) {
++			VERBOSE(tracee, 1, "link2symlink: unlink of \"%s\" failed: %s", intermediate, strerror(errno));
++			return 0;
++		}
++		status = l2s_unlink(final);
++		if (status < 0) {
++			VERBOSE(tracee, 1, "link2symlink: unlink of \"%s\" failed: %s", final, strerror(errno));
++			return 0;
++		}
+ 		status = notify_extensions(tracee, LINK2SYMLINK_UNLINK, (intptr_t) final, 0);
+-		if (status < 0)
+-			return status;
++		if (status < 0) {
++			VERBOSE(tracee, 1, "link2symlink: unlink notification failed: %s", strerror(errno));
++			return 0;
++		}
+ 		}
+ 
+ 	return 0;

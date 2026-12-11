@@ -1,0 +1,7 @@
+--- a/src/GNUmakefile
++++ b/src/GNUmakefile
+@@ -155,1 +155,3 @@
+-CHECK_FEATURES = process_vm seccomp_filter
++# Android app seccomp policies can terminate process_vm_readv/writev with SIGSYS.
++# PRoot already has a ptrace implementation for both operations; omit this accelerator.
++CHECK_FEATURES = seccomp_filter

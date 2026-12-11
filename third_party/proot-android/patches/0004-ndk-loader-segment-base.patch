@@ -1,0 +1,18 @@
+--- a/src/arch.h
++++ b/src/arch.h
+@@ -142,3 +142,4 @@
+     #define LOADER_ADDRESS     0x2000000000
++    #define LOADER_SEGMENT_ADDRESS 0x1fffff0000
+     #define EXEC_PIC_ADDRESS   0x3000000000
+     #define INTERP_PIC_ADDRESS 0x3f00000000
+--- a/src/GNUmakefile
++++ b/src/GNUmakefile
+@@ -218,5 +218,9 @@
+ $(eval $(call define_from_arch.h,$1,LOADER_ADDRESS))
++$(eval $(call define_from_arch.h,$1,LOADER_SEGMENT_ADDRESS))
+ 
+ LOADER_CFLAGS$1  += -fPIC -ffreestanding $(LOADER_ARCH_CFLAGS$1)
++ifneq ($$(LOADER_SEGMENT_ADDRESS$1),)
++LOADER_LDFLAGS$1 += -Wl,--image-base=$$(LOADER_SEGMENT_ADDRESS$1)
++endif
+ LOADER_LDFLAGS$1 += -static -nostdlib -Wl$(BUILD_ID_NONE),-Ttext=$(LOADER_ADDRESS$1),-z,noexecstack

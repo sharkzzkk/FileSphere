@@ -1,0 +1,353 @@
+package io.github.abdurazaaqmohammed.feature.system.shell;
+
+/**
+ * Installs Node.js/npm on first use and keeps native optional dependencies working on Android storage.
+ *
+ * <p>The shell helpers below are injected into the Debian session when it starts. The fs shim and
+ * the diagnostic script are plain files installed inside the guest rootfs by
+ * TerminalActionLockService, so they can be updated and validated outside the APK.
+ */
+final class TerminalNodeBootstrap {
+    private TerminalNodeBootstrap() { }
+
+    /** Guest path of the PRoot/fs workaround loaded by npm and node. */
+    static final String SHIM_PATH = "/usr/local/lib/xfm/xfm-npm-fs-shim.cjs";
+    /** Guest path of the filesystem diagnostic script. */
+    static final String DOCTOR_PATH = "/usr/local/lib/xfm/xfm-npm-doctor.cjs";
+
+    static String startupFunction() {
+        return """
+                # ---- Node.js/npm helpers -------------------------------------------------
+                # PRoot translates rename/link/stat/unlink; the --link2symlink extension can
+                # report ENOENT for operations that already succeeded, which breaks npm's
+                # cacache. The preload installed in the guest retries those calls and falls
+                # back to copy+unlink.
+                XFM_NPM_SHIM="/usr/local/lib/xfm/xfm-npm-fs-shim.cjs"
+                XFM_NPM_DOCTOR="/usr/local/lib/xfm/xfm-npm-doctor.cjs"
+                if [ ! -f "$XFM_NPM_SHIM" ] && [ -f "${HOME:-/root}/.cache/xfm-npm-fs-shim.cjs" ]; then
+                  XFM_NPM_SHIM="${HOME:-/root}/.cache/xfm-npm-fs-shim.cjs"
+                fi
+                export XFM_NPM_SHIM
+
+                # Runs a Node tool with serialized libuv fs work and the rename/link shim preloaded.
+                xfm_hardened() {
+                  local node_opts="${NODE_OPTIONS:-}"
+                  if [ -n "${XFM_NPM_SHIM:-}" ] && [ -f "$XFM_NPM_SHIM" ]; then
+                    node_opts="--require $XFM_NPM_SHIM${node_opts:+ $node_opts}"
+                  fi
+                  env UV_THREADPOOL_SIZE="${XFM_NPM_THREADS:-1}" NODE_OPTIONS="$node_opts" "$@"
+                }
+
+                # Targeted cache repair: keeps good blobs (so retries make progress) and drops what PRoot corrupts.
+                xfm_npm_heal_cache() {
+                  local root="$XFM_NPM_CACHE_DIR/_cacache"
+                  [ -d "$root" ] || return 0
+                  rm -rf "$root/tmp" "$root/index-v5" 2>/dev/null || true
+                  if [ -d "$root/content-v2" ]; then
+                    find "$root/content-v2" -xtype l -delete 2>/dev/null || true
+                    find "$root/content-v2" -type f -size 0 -delete 2>/dev/null || true
+                  fi
+                }
+
+                xfm_ensure_node_runtime() {
+                  local node_bin npm_bin machine cache_root apt_status
+                  node_bin="$(type -P node 2>/dev/null || true)"
+                  npm_bin="$(type -P npm 2>/dev/null || true)"
+                  if [ -z "$node_bin" ] || [ -z "$npm_bin" ]; then
+                    echo '[Node.js] Instalando Node.js, npm e ferramentas nativas...'
+                    export DEBIAN_FRONTEND=noninteractive
+                    export DEBIAN_PRIORITY=critical
+                    # Debian packages such as dbus try to start daemons from postinst.
+                    # There is no init system inside the PRoot guest, so make service
+                    # activation a no-op while dpkg repairs/configures packages.
+                    xfm_policy_created=0
+                    xfm_policy_backup=""
+                    if [ -e /usr/sbin/policy-rc.d ]; then
+                      xfm_policy_backup="$(mktemp "${TMPDIR:-/tmp}/xfm-policy-rc.d.XXXXXX" 2>/dev/null || true)"
+                      if [ -n "$xfm_policy_backup" ]; then cp -f /usr/sbin/policy-rc.d "$xfm_policy_backup" 2>/dev/null || xfm_policy_backup=""; fi
+                    fi
+                    if [ ! -e /usr/sbin/policy-rc.d ] || [ -n "$xfm_policy_backup" ]; then
+                      echo '#!/bin/sh' > /usr/sbin/policy-rc.d 2>/dev/null && echo 'exit 101' >> /usr/sbin/policy-rc.d 2>/dev/null && chmod 755 /usr/sbin/policy-rc.d 2>/dev/null && xfm_policy_created=1
+                    fi
+                    dpkg --configure -a >/dev/null 2>&1 || true
+                    apt-get update || { apt_status=$?; [ "$xfm_policy_created" -eq 1 ] && rm -f /usr/sbin/policy-rc.d; [ -n "$xfm_policy_backup" ] && cp -f "$xfm_policy_backup" /usr/sbin/policy-rc.d; [ -n "$xfm_policy_backup" ] && rm -f "$xfm_policy_backup"; return "$apt_status"; }
+                    apt-get -f install -y --no-install-recommends >/dev/null 2>&1 || true
+                    apt-get install -y nodejs npm ca-certificates python3 make g++ pkg-config --no-install-recommends
+                    apt_status=$?
+                    if [ "$xfm_policy_created" -eq 1 ]; then rm -f /usr/sbin/policy-rc.d; fi
+                    if [ -n "$xfm_policy_backup" ]; then cp -f "$xfm_policy_backup" /usr/sbin/policy-rc.d 2>/dev/null || true; rm -f "$xfm_policy_backup"; fi
+                    [ "$apt_status" -eq 0 ] || return "$apt_status"
+                    hash -r
+                  fi
+                  node_bin="$(type -P node 2>/dev/null || true)"
+                  npm_bin="$(type -P npm 2>/dev/null || true)"
+                  if [ -z "$node_bin" ] || [ -z "$npm_bin" ]; then
+                    echo '[Node.js] Falha: node/npm nao foram encontrados apos a instalacao.'
+                    return 127
+                  fi
+                  # Keep cacache inside the guest rootfs, not an Android bind mount.
+                  # npm/cacache relies on atomic rename; external Android paths add another
+                  # filesystem/syscall translation boundary under PRoot.
+                  cache_root="${XFM_NPM_CACHE_DIR:-${HOME:-/root}/.cache/xfm-npm}"
+                  mkdir -p "$cache_root" || return $?
+                  export XFM_NPM_CACHE_DIR="$cache_root"
+                  machine="$(uname -m 2>/dev/null || true)"
+                  export npm_config_platform=linux
+                  case "$machine" in
+                    aarch64|arm64) export npm_config_arch=arm64 ;;
+                    x86_64|amd64) export npm_config_arch=x64 ;;
+                    armv7*|armv8l) export npm_config_arch=arm ;;
+                    *) unset npm_config_arch ;;
+                  esac
+                  export NPM_CONFIG_PLATFORM=linux
+                  if [ -n "${npm_config_arch:-}" ]; then export NPM_CONFIG_ARCH="$npm_config_arch"; else unset NPM_CONFIG_ARCH; fi
+                  export NPM_CONFIG_CACHE="$XFM_NPM_CACHE_DIR"
+                  # Reuse the guest-rootfs cache aggressively. Missing entries still
+                  # download normally, while repeated installs avoid registry round trips.
+                  # Prefer online avoids stale index entries pointing to missing blobs.
+                  export NPM_CONFIG_PREFER_OFFLINE=false
+                  export NPM_CONFIG_PREFER_ONLINE=true
+                  export NPM_CONFIG_MAXSOCKETS=4
+                  export NPM_CONFIG_FETCH_RETRIES=5
+                  export NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=1000
+                  export NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=30000
+                  export NPM_CONFIG_PROGRESS=false
+                  export NPM_CONFIG_AUDIT=false
+                  export NPM_CONFIG_FUND=false
+                  export NPM_CONFIG_UPDATE_NOTIFIER=false
+                  export NPM_CONFIG_INCLUDE=optional
+                  unset NPM_CONFIG_OMIT npm_config_omit NPM_CONFIG_TMP npm_config_tmp
+                  export NPM_CONFIG_IGNORE_SCRIPTS=false
+                  # Disable only .bin links; keep native optional packages and install scripts.
+                  export NPM_CONFIG_BIN_LINKS=false
+                  export NPM_CONFIG_INSTALL_LINKS=false
+                }
+
+                # Creates node_modules/.bin launchers when npm skipped bin links (common on Android/PRoot).
+                xfm_npm_fix_bins() {
+                  [ -d node_modules ] || return 0
+                  local node_bin
+                  node_bin="$(type -P node 2>/dev/null || true)"
+                  [ -n "$node_bin" ] || return 0
+                  mkdir -p node_modules/.bin 2>/dev/null || true
+                  "$node_bin" - <<'NODE' 2>/dev/null || true
+const fs = require('fs');
+const path = require('path');
+const root = process.cwd();
+const nm = path.join(root, 'node_modules');
+const binDir = path.join(nm, '.bin');
+function ensureBin(pkgDir, name, rel) {
+  try {
+    const target = path.join(pkgDir, rel);
+    if (!fs.existsSync(target)) return;
+    const out = path.join(binDir, name);
+    if (fs.existsSync(out)) return;
+    const ext = path.extname(target).toLowerCase();
+    let content;
+    if (ext === '.js' || ext === '.mjs' || ext === '.cjs' || ext === '') {
+      content = '#!/usr/bin/env sh\nbasedir=$(dirname "$(echo "$0" | sed -e \'s,\\\\,/,g\')")\nexec node "$basedir/../' + path.relative(nm, target).replace(/\\/g,'/') + '" "$@"\n';
+    } else {
+      content = '#!/usr/bin/env sh\nbasedir=$(dirname "$(echo "$0" | sed -e \'s,\\\\,/,g\')")\nexec "$basedir/../' + path.relative(nm, target).replace(/\\/g,'/') + '" "$@"\n';
+    }
+    fs.writeFileSync(out, content, {mode: 0o755});
+    try { fs.chmodSync(out, 0o755); } catch(e) {}
+  } catch(e) {}
+}
+function scan(dir) {
+  let entries;
+  try { entries = fs.readdirSync(dir, {withFileTypes:true}); } catch(e) { return; }
+  for (const ent of entries) {
+    if (!ent.isDirectory()) continue;
+    if (ent.name.startsWith('.')) continue;
+    if (ent.name.startsWith('@')) { scan(path.join(dir, ent.name)); continue; }
+    const pkgDir = path.join(dir, ent.name);
+    const pj = path.join(pkgDir, 'package.json');
+    if (!fs.existsSync(pj)) continue;
+    let pkg;
+    try { pkg = JSON.parse(fs.readFileSync(pj,'utf8')); } catch(e) { continue; }
+    const bin = pkg.bin;
+    if (typeof bin === 'string') ensureBin(pkgDir, pkg.name.replace(/^@[^/]+\\//,''), bin);
+    else if (bin && typeof bin === 'object') {
+      for (const [k,v] of Object.entries(bin)) if (typeof v === 'string') ensureBin(pkgDir, k, v);
+    }
+  }
+}
+try { if (!fs.existsSync(nm)) process.exit(0); scan(nm); } catch(e) {}
+NODE
+                }
+
+                xfm_npm_install() {
+                  local status attempt max
+                  local -a flags=(--cache "$XFM_NPM_CACHE_DIR" --no-audit --no-fund --no-progress --prefer-online --include=optional)
+                  # On Android/PRoot bin links can fail in some setups; default to no-bin-links for reliability.
+                  # Set XFM_NPM_BIN_LINKS=1 to force bin links.
+                  if [ "${XFM_NPM_BIN_LINKS:-0}" = "1" ]; then
+                    flags+=(--bin-links=true)
+                  else
+                    flags+=(--no-bin-links)
+                  fi
+                  max="${XFM_NPM_ATTEMPTS:-2}"
+                  attempt=1
+                  while :; do
+                    echo "[npm] Executando: npm $* ${flags[*]}"
+                    xfm_hardened npm "$@" "${flags[@]}"
+                    status=$?
+                    if [ "$status" -eq 0 ]; then
+                      rm -f .xfm-npm-install-failed
+                      xfm_npm_fix_bins
+                      # Make local bins discoverable even when --no-bin-links was used.
+                      if [ -d node_modules/.bin ]; then export PATH="$PWD/node_modules/.bin:$PATH"; fi
+                      echo '[npm] Dependências instaladas.'
+                      return 0
+                    fi
+                    [ "$attempt" -lt "$max" ] || break
+                    echo "[npm] Tentativa $attempt/$max falhou (codigo $status). Reparando cache e tentando de novo..."
+                    xfm_npm_heal_cache
+                    attempt=$((attempt + 1))
+                    sleep "${XFM_NPM_RETRY_DELAY:-2}"
+                  done
+
+                  echo '[npm] Nova tentativa com cache limpo (sem bin-links)...'
+                  rm -rf "$XFM_NPM_CACHE_DIR/_cacache" 2>/dev/null || true
+                  mkdir -p "$XFM_NPM_CACHE_DIR" 2>/dev/null || true
+                  xfm_hardened npm "$@" --cache "$XFM_NPM_CACHE_DIR" --no-audit --no-fund --no-progress --prefer-online --include=optional --no-bin-links
+                  status=$?
+                  if [ "$status" -ne 0 ]; then
+                    [ -f package.json ] && touch .xfm-npm-install-failed
+                    echo "[npm] Falhou (codigo $status)."
+                    echo '[npm] Dicas: confirme internet/DNS; tente novamente; se usar storage compartilhado, mova o projeto para /root e rode npm install.'
+                    return "$status"
+                  fi
+                  rm -f .xfm-npm-install-failed
+                  xfm_npm_fix_bins
+                  if [ -d node_modules/.bin ]; then export PATH="$PWD/node_modules/.bin:$PATH"; fi
+                  echo '[npm] Dependências instaladas.'
+                  return 0
+                }
+
+                xfm-npm-repair() {
+                  xfm_ensure_node_runtime || return $?
+                  if [ ! -f package.json ]; then
+                    echo '[npm] Entre em uma pasta de projeto que contenha package.json.'
+                    return 2
+                  fi
+                  local clean=0 arg
+                  local -a npm_args=()
+                  for arg in "$@"; do
+                    if [ "$arg" = --clean ]; then clean=1; else npm_args+=("$arg"); fi
+                  done
+                  if [ "$clean" -eq 1 ]; then
+                    echo '[npm] Removendo apenas node_modules (--clean solicitado); preservando package-lock.json.'
+                    rm -rf node_modules || return $?
+                  else
+                    echo '[npm] Reparando dependencias sem apagar node_modules ou package-lock.json...'
+                  fi
+                  xfm_npm_install install "${npm_args[@]}"
+                }
+
+                # Diagnostico do filesystem do PRoot usado pelo npm: mede rename/link/stat/unlink
+                # sob concorrencia e informa se o PRoot esta com defeito de traducao.
+                xfm-npm-doctor() {
+                  if [ ! -f "$XFM_NPM_DOCTOR" ]; then
+                    echo '[npm-doctor] Script de diagnostico ausente no rootfs (reinstale o aplicativo).'
+                    return 127
+                  fi
+                  if ! type -P node >/dev/null 2>&1; then
+                    echo '[npm-doctor] Node.js nao esta instalado no guest.'
+                    return 127
+                  fi
+                  echo '[npm-doctor] Executando diagnostico de rename/link/stat/unlink...'
+                  env -u NODE_OPTIONS UV_THREADPOOL_SIZE="${XFM_NPM_DOCTOR_THREADS:-8}" node "$XFM_NPM_DOCTOR" "$@"
+                }
+
+                # Configuracao do PRoot em /etc/xfm-proot.conf (aplicada na proxima sessao).
+                xfm-proot-config() {
+                  local key="${1:-show}" value="${2:-}" file="/etc/xfm-proot.conf" tmp
+                  case "$key" in
+                    show)
+                      if [ -f "$file" ]; then
+                        echo "[proot] $file:"
+                        cat "$file"
+                      else
+                        echo '[proot] Sem configuracao explicita (padrao: link2symlink=auto [ativo], no-seccomp=off).'
+                      fi
+                      echo '[proot] As mudancas valem a partir da proxima sessao do terminal.'
+                      ;;
+                    link2symlink|no-seccomp)
+                      case "$value" in
+                        on|off|auto) ;;
+                        *) echo '[proot] Uso: xfm-proot-config link2symlink on|off|auto'; return 2 ;;
+                      esac
+                      tmp="$(mktemp "${TMPDIR:-/tmp}/xfm-proot-conf.XXXXXX" 2>/dev/null)" || return 1
+                      if [ -f "$file" ]; then grep -v "^$key=" "$file" > "$tmp" 2>/dev/null || true; fi
+                      echo "$key=$value" >> "$tmp"
+                      if cat "$tmp" > "$file" 2>/dev/null; then
+                        rm -f "$tmp"
+                        echo "[proot] $key=$value gravado. Reinicie o terminal para aplicar."
+                      else
+                        rm -f "$tmp"
+                        echo "[proot] Nao foi possivel gravar $file"
+                        return 1
+                      fi
+                      ;;
+                    *)
+                      echo '[proot] Uso: xfm-proot-config [show|link2symlink on|off|auto|no-seccomp on|off]'
+                      return 2
+                      ;;
+                  esac
+                }
+
+                node() {
+                  xfm_ensure_node_runtime || return $?
+                  xfm_hardened node "$@"
+                }
+
+                nodejs() {
+                  xfm_ensure_node_runtime || return $?
+                  if type -P nodejs >/dev/null 2>&1; then xfm_hardened nodejs "$@"; else xfm_hardened node "$@"; fi
+                }
+
+                xfm_npm_has_dependencies() {
+                  [ -f package.json ] || return 1
+                  local node_bin
+                  node_bin="$(type -P node 2>/dev/null || true)"
+                  [ -n "$node_bin" ] || return 1
+                  "$node_bin" -e '
+                    const fs = require("fs");
+                    let pkg = {};
+                    try { pkg = JSON.parse(fs.readFileSync("package.json", "utf8")); } catch (e) {}
+                    const keys = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+                    process.exit(keys.some(k => pkg[k] && Object.keys(pkg[k]).length > 0) ? 0 : 1);
+                  ' 2>/dev/null
+                }
+
+                npm() {
+                  xfm_ensure_node_runtime || return $?
+                  case "$1" in
+                    install|i|add|ci|update|up)
+                      xfm_npm_install "$@"
+                      return $?
+                      ;;
+                    start|run|run-script|test|exec)
+                      # If the project has deps but node_modules is missing (or last install failed),
+                      # auto-install so "npm start" works out of the box.
+                      if [ -f package.json ] && { [ -f .xfm-npm-install-failed ] || { xfm_npm_has_dependencies && [ ! -d node_modules ]; }; }; then
+                        echo '[npm] Dependencias ausentes/incompletas. Rodando npm install automaticamente...'
+                        xfm_npm_install install || return $?
+                      fi
+                      # Make local bins available (important when --no-bin-links is used).
+                      if [ -d node_modules/.bin ]; then export PATH="$PWD/node_modules/.bin:$PATH"; fi
+                      # If scripts rely on .bin launchers missing due no-bin-links, repair bins.
+                      if [ -d node_modules ] && [ ! -d node_modules/.bin ]; then xfm_npm_fix_bins; fi
+                      ;;
+                  esac
+                  xfm_hardened npm "$@"
+                }
+
+                npx() {
+                  xfm_ensure_node_runtime || return $?
+                  xfm_hardened npx "$@"
+                }
+                """;
+    }
+}

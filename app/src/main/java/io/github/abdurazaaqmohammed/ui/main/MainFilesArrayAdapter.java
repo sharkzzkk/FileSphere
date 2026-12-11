@@ -1,0 +1,2070 @@
+package io.github.abdurazaaqmohammed.ui.main;
+
+import io.github.abdurazaaqmohammed.feature.files.BackupOpenPolicy;
+import io.github.abdurazaaqmohammed.feature.system.SystemImageMountManager;
+
+
+import io.github.abdurazaaqmohammed.feature.apk.ApkIconHelper;
+import io.github.abdurazaaqmohammed.ui.common.util.DialogUtil;
+import io.github.abdurazaaqmohammed.util.misc.ErrorUtil;
+import io.github.abdurazaaqmohammed.data.prefs.FolderPins;
+import io.github.abdurazaaqmohammed.ui.common.util.Haptics;
+import io.github.abdurazaaqmohammed.feature.apk.InstallUtil;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.core.content.FileProvider;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.color.MaterialColors;
+
+import org.apache.commons.io.FilenameUtils;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Objects;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+import io.github.abdurazaaqmohammed.ui.main.MainActivity;
+import io.github.abdurazaaqmohammed.MPManager.R;
+import io.github.abdurazaaqmohammed.privilege.internal.ShizukuFile;
+import io.github.abdurazaaqmohammed.feature.boot.BootInspectManager;
+import io.github.abdurazaaqmohammed.data.prefs.ListPrefs;
+import io.github.abdurazaaqmohammed.plugins.ext.ExtensionRegistry;
+import io.github.abdurazaaqmohammed.plugins.ext.FileMenuAction;
+import io.github.abdurazaaqmohammed.plugins.ipc.ExternalActions;
+import io.github.abdurazaaqmohammed.plugins.ipc.PluginContracts;
+import io.github.abdurazaaqmohammed.plugins.ipc.PluginThemeRequests;
+import io.github.abdurazaaqmohammed.plugins.ipc.PluginTrust;
+import io.github.abdurazaaqmohammed.domain.files.ZipEntryInfo;
+import io.github.abdurazaaqmohammed.ui.main.SwipeTouchListener;
+import io.github.abdurazaaqmohammed.ui.main.UIHelper;
+import io.github.abdurazaaqmohammed.ui.editor.CompareTextActivity;
+import io.github.abdurazaaqmohammed.ui.editor.CompareArscDialog;
+import io.github.abdurazaaqmohammed.ui.editor.CompareDexOptionsDialog;
+import io.github.abdurazaaqmohammed.ui.editor.CompareZipDialog;
+import io.github.abdurazaaqmohammed.util.archive.ArchiveBrowseUtil;
+import io.github.abdurazaaqmohammed.util.archive.ArchiveUtil;
+import io.github.abdurazaaqmohammed.util.io.SafFile;
+import io.github.abdurazaaqmohammed.util.io.SafFs;
+import io.github.abdurazaaqmohammed.privilege.internal.RootFile;
+import io.github.abdurazaaqmohammed.privilege.api.PrivilegeManager;
+import io.github.abdurazaaqmohammed.feature.files.EntryDialogs;
+import io.github.abdurazaaqmohammed.feature.files.FileOpener;
+import io.github.abdurazaaqmohammed.feature.files.SplitDialog;
+import io.github.abdurazaaqmohammed.util.archive.SplitArchiveUtil;
+import io.github.abdurazaaqmohammed.feature.media.BatchImageTools;
+import io.github.abdurazaaqmohammed.util.io.FileUtils;
+import io.github.abdurazaaqmohammed.util.text.MimeUtil;
+import io.github.abdurazaaqmohammed.util.io.PathGuards;
+import io.github.abdurazaaqmohammed.feature.webpreview.WebPreviewManager;
+import io.github.abdurazaaqmohammed.feature.webpreview.integration.WebPreviewActionHandler;
+import io.github.abdurazaaqmohammed.feature.webpreview.model.ProjectStructureReport;
+import io.github.abdurazaaqmohammed.feature.webpreview.detector.WebProjectDetector;
+import io.github.codehasan.colorpicker.extensions.Extensions;
+import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
+
+public class MainFilesArrayAdapter extends RecyclerView.Adapter<MainFilesArrayAdapter.ViewHolder> {
+
+    /** Upper bound for plugin-supplied result text shown to the user. */
+    public static final int MAX_PLUGIN_MESSAGE_CHARS = 512;
+
+    private final MainActivity context;
+    public final Object[] values;
+    public final boolean isInZip;
+    public final String currentZipPath;
+    /**
+     * True when the browsed archive is a zip-family container whose entries can
+     * be rewritten in place. 7z/rar/tar are browse-only, so mutating menu items
+     * are hidden inside them.
+     */
+    public final boolean archiveMutable;
+    private boolean isSearchResultsMode = false;
+
+    public void setSearchResultsMode(boolean mode) {
+        this.isSearchResultsMode = mode;
+    }
+
+    public boolean isSearchResultsMode() {
+        return isSearchResultsMode;
+    }
+    public final boolean pane1; //THIS IS WHETHER THE ADAPTER IS FOR PANE 1 OR 2 NOT THE LAST CLICKED PANE
+    private final DialogUtil dialogUtil;
+    private final UIHelper uiHelper;
+    private final FileIconLoader iconLoader;
+    private final ApkManifestEditor manifestEditor;
+    private final ChecksumDialogs checksumDialogs;
+    private final FilePropertiesDialog propertiesDialog;
+    private final FileOperationsHelper fileOps;
+    public FileOperationsHelper getFileOperations() {
+        return fileOps;
+    }
+    private final ApkToolsHandler apkTools;
+    private final CommandHelper commandHelper;
+    private final BatchImageTools batchImages;
+    private final FileOpener fileOpener;
+    public FileOpener getFileOpener() {
+        return fileOpener;
+    }
+    private final EntryDialogs entryDialogs;
+    private final ListPrefs listPrefs;
+
+    /** Row metrics snapshotted once: bind previously re-read prefs per row. */
+    private final FileRowStyle rowStyle;
+    /** Memoized isDir per listing (one adapter instance == one listing). */
+    private final Map<String, Boolean> dirMemo = new HashMap<>();
+    private final Set<String> pinnedFolders;
+
+    public void setMultiSelectMode(boolean multiSelectMode) {
+        context.setMultiSelectModeUI(isMultiSelectMode = multiSelectMode);
+    }
+
+    private boolean isMultiSelectMode = false;
+
+    public boolean isMultiSelectMode() {
+        return isMultiSelectMode;
+    }
+
+    public final Set<Integer> selectedPositions = new HashSet<>();
+    private Integer rangeStartPosition = null;
+
+    public void restoreSelection(Set<Integer> positions) {
+        if (positions != null && !positions.isEmpty()) {
+            selectedPositions.clear();
+            selectedPositions.addAll(positions);
+            isMultiSelectMode = true;
+            notifyDataSetChanged();
+        }
+    }
+
+    /** Target of the synthetic ".." row, resolved once per listing. */
+    private final File upFile;
+    private final File upZipFile;
+    private final String upZipPath;
+
+    public File getUpZipFile() { return upZipFile; }
+    public String getUpZipPath() { return upZipPath; }
+    public File getUpFile() { return upFile; }
+
+    public boolean isParentDisplayedOnScreen() {
+        try {
+            RecyclerView otherPane = context.findViewById(!pane1 ? R.id.listViewPane1 : R.id.listViewPane2);
+            if (otherPane == null || otherPane.getVisibility() != View.VISIBLE) return false;
+            RecyclerView.Adapter<?> otherAdapter = otherPane.getAdapter();
+            if (!(otherAdapter instanceof MainFilesArrayAdapter other)) return false;
+
+            if (isInZip) {
+                if (upZipFile == null) return false;
+                if (upZipPath == null) {
+                    if (!other.isInZip) {
+                        File otherFolder = !pane1 ? context.pane1Folder : context.pane2Folder;
+                        return otherFolder != null && otherFolder.equals(upZipFile.getParentFile());
+                    }
+                } else {
+                    if (other.isInZip && Objects.equals(other.upZipFile, upZipFile)) {
+                        String otherPath = other.currentZipPath != null ? other.currentZipPath : "";
+                        String targetPath = upZipPath != null ? upZipPath : "";
+                        return Objects.equals(otherPath, targetPath);
+                    }
+                }
+            } else {
+                File current = pane1 ? context.pane1Folder : context.pane2Folder;
+                File target = upFile;
+                if (BootInspectManager.isBootInspectFolder(current)) {
+                    File resolved = BootInspectManager.getParentOrImageOrigin(current);
+                    if (resolved != null) target = resolved;
+                }
+                if (target == null) return false;
+                if (!other.isInZip) {
+                    File otherFolder = !pane1 ? context.pane1Folder : context.pane2Folder;
+                    return otherFolder != null && otherFolder.equals(target);
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    public boolean goUp() {
+        return goUp(false);
+    }
+
+    public boolean goUpOnBack() {
+        return goUp(!isParentDisplayedOnScreen());
+    }
+
+    /** Parent folder / parent archive location the ".." row navigates to. */
+    public boolean goUp(boolean blink) {
+        context.clearGreen(pane1);
+        context.setSelectedPane(pane1 ? 1 : 2);
+        if (isSearchResultsMode) {
+            Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.NAVIGATION);
+            context.clearSearchResults(pane1);
+            return true;
+        }
+        if (isInZip) {
+            if (upZipFile == null) return false;
+            Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.NAVIGATION);
+            if (upZipPath == null) {
+                final String exitedName = upZipFile.getName();
+                context.leaveArchive(upZipFile, pane1);
+                if (blink) context.focusAndBlinkItem(pane1, exitedName);
+            } else {
+                String currentPath = currentZipPath != null ? currentZipPath : "";
+                String clean = currentPath.endsWith("/") ? currentPath.substring(0, currentPath.length() - 1) : currentPath;
+                int slash = clean.lastIndexOf('/');
+                final String exitedName = slash >= 0 ? clean.substring(slash + 1) : clean;
+                context.loadZipFolderInPane(upZipFile, upZipPath, pane1, true);
+                if (blink && !exitedName.isEmpty()) context.focusAndBlinkItem(pane1, exitedName);
+            }
+            return true;
+        }
+        File current = pane1 ? context.pane1Folder : context.pane2Folder;
+        File target = upFile;
+        boolean virtualOriginResolved = false;
+        if (BootInspectManager.isBootInspectFolder(current)) {
+            BootInspectManager.checkAndRepackIfNeeded(context, current, pane1);
+            File resolved = BootInspectManager.getParentOrImageOrigin(current);
+            if (resolved != null) {
+                target = resolved;
+                virtualOriginResolved = true;
+            }
+        } else if (SystemImageMountManager.isMountedFolder(current)) {
+            File resolved = SystemImageMountManager.getParentOrImageOrigin(current);
+            if (resolved != null && !resolved.equals(current.getParentFile())) {
+                target = resolved;
+                virtualOriginResolved = true;
+                SystemImageMountManager.checkUnmountOnExit(context, current);
+            }
+        }
+        if (target == null && current != null) {
+            target = current.getParentFile();
+        }
+        if (target == null || target.equals(current)) {
+            return false;
+        }
+        if (!virtualOriginResolved && !(current instanceof SafFile)) {
+            PrivilegeManager.Backend backend = PrivilegeManager.Files.active(context);
+            boolean rootBrowse = backend == PrivilegeManager.Backend.ROOT;
+            boolean targetCanRead = false;
+            try {
+                targetCanRead = target.canRead();
+            } catch (Exception ignored) {}
+            String targetPath = target.getAbsolutePath();
+            boolean shizukuAllowed = backend == PrivilegeManager.Backend.SHIZUKU
+                    && PathGuards.isShizukuUpTarget(targetPath,
+                            PrivilegeManager.Shizuku.isAllowed(targetPath));
+            String currentPath = current != null ? current.getAbsolutePath() : null;
+            if (!PathGuards.canStepUpTo(currentPath, targetPath,
+                    rootBrowse, targetCanRead, shizukuAllowed)) {
+                return false;
+            }
+        }
+        Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.NAVIGATION);
+        final String exitedName = current != null ? current.getName() : null;
+        context.loadFolderInPaneAsync(target, pane1, true, () -> {
+            if (blink && exitedName != null) {
+                context.focusAndBlinkItem(pane1, exitedName);
+            }
+        });
+        return true;
+    }
+
+    /** True when the row at {@code position} is the synthetic parent entry. */
+    public boolean isUpRow(int position) {
+        return position == 0;
+    }
+
+    private static final int GREEN_NAME = 0xFF7ED957;
+
+    public int findPositionByName(String name) {
+        if (name == null) return -1;
+        for (int i = 0; i < values.length; i++) {
+            Object o = values[i];
+            String n = null;
+            if (o instanceof File) n = ((File) o).getName();
+            else if (o instanceof ZipEntryInfo) n = ((ZipEntryInfo) o).getName();
+            if (name.equals(n)) return i;
+        }
+        return -1;
+    }
+
+
+    private static Object[] getNewValues(Object[] values, File parentFile) {
+        Object[] letUpDir = new File[values.length + 1];
+        letUpDir[0] = parentFile;
+        System.arraycopy(values, 0, letUpDir, 1, values.length);
+        return letUpDir;
+    }
+
+    private static List<Object> getNewValues(List<Object> values, Object parentFile) {
+        ArrayList<Object> letUpDir = new ArrayList<>(values.size() + 1);
+        letUpDir.add(parentFile);
+        letUpDir.addAll(values);
+        return letUpDir;
+    }
+
+    private File[] getOldValues() {
+        int newLength = values.length - 1;
+        File[] oldValues = new File[newLength];
+        System.arraycopy(values, 1, oldValues, 0, newLength);
+        return oldValues;
+    }
+
+    /** Entries currently shown (including the up-dir at index 0), for callers that must not re-list. */
+    public File[] getShownFiles() {
+        if (!(values instanceof File[])) return null;
+        return (File[]) values;
+    }
+
+    /**
+     * Directory test that also works for root-only paths. A plain
+     * {@link File} wrapping e.g. {@code /data/data/...} reports neither
+     * directory nor file (the app uid cannot stat it), which previously made
+     * the ".." entry fall into the open-as-file branch and fail in
+     * {@code PrivilegeManager.Root.streamFromRoot}. Ask the elevated backend instead.
+     */
+    private boolean isDir(File f) {
+        if (f instanceof RootFile rf) return rf.isDirectory();
+        try {
+            return f != null && f.isDirectory();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Symlink detection for the row badge. Shizuku listings carry the flag
+     * from ls; plain listings compare the canonical path (java File follows
+     * links for isDirectory/isFile, so this is display-only there).
+     */
+    static boolean isSymlink(File f) {
+        if (f == null) return false;
+        if (f instanceof ShizukuFile sf) return sf.isLink();
+        if (f instanceof RootFile rf) return rf.isLink();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                return Files.isSymbolicLink(f.toPath());
+            }
+            File parent = f.getParentFile();
+            String parentCanonical = parent != null ? parent.getCanonicalPath() : "";
+            File inCanonicalParent = new File(parentCanonical, f.getName());
+            return !inCanonicalParent.getCanonicalPath().equals(inCanonicalParent.getAbsolutePath());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Last resort for a path the app cannot stat (RootFile/ShizukuFile carry the
+     * type from their listing, so this is rarely needed). Only the active
+     * backend is consulted, and only when the row is actually opened - doing it
+     * during bind spawned a shell per row on listings the app cannot stat.
+     */
+    private boolean resolveDirViaBackend(File f) {
+        if (f == null) return false;
+        // Provider documents carry their real type; a shell stat on their
+        // synthetic path would answer for a file that does not exist.
+        if (f instanceof SafFile) return f.isDirectory();
+        try {
+            String path = f.getAbsolutePath();
+            PrivilegeManager.Backend backend = PrivilegeManager.Files.active(context);
+            if (backend == PrivilegeManager.Backend.ROOT) {
+                return PrivilegeManager.Files.isDirectory(context, path);
+            }
+            if (backend == PrivilegeManager.Backend.SHIZUKU) {
+                return PrivilegeManager.Shizuku.isDirectory(context, path);
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    /**
+     * Opens a row: navigate when it is a folder, open it otherwise. Restricted
+     * paths are classified off the UI thread so a tap never blocks on a shell.
+     */
+    private void handleRowClick(final File f, final String fileName) {
+        if (f == null) return;
+        if (isDirCached(f)) {
+            Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.NAVIGATION);
+            context.clearGreen(pane1);
+            context.setSelectedPane(pane1 ? 1 : 2);
+            context.loadFolderInPaneAsync(f, pane1);
+            return;
+        }
+        if (f.isFile()) {
+            context.clearGreen(pane1);
+            context.setSelectedPane(pane1 ? 1 : 2);
+            if (!isSearchResultsMode) {
+                context.setCurrentFolder(f.getParentFile(), getOldValues());
+            }
+            fileOpener.handleFileClick(f, fileName);
+            return;
+        }
+        String path = f.getAbsolutePath();
+        if ("/".equals(path) || PathGuards.isRootOnlyPath(path) || PrivilegeManager.Shizuku.isAndroidDataPath(f)) {
+            context.clearGreen(pane1);
+            context.setSelectedPane(pane1 ? 1 : 2);
+            context.loadFolderInPaneAsync(f, pane1);
+            return;
+        }
+        if ((f instanceof RootFile rf && rf.hasRootStat())
+                || (f instanceof ShizukuFile sf && sf.hasStat())) {
+            // Listing already resolved directory/file/symlink target status; avoid a second backend fork.
+            context.clearGreen(pane1);
+            context.setSelectedPane(pane1 ? 1 : 2);
+            context.loadFolderInPaneAsync(f, pane1);
+            return;
+        }
+        AppExecutors.io().execute(() -> {
+            final boolean dir = resolveDirViaBackend(f);
+            context.handler.post(() -> {
+                try {
+                    context.clearGreen(pane1);
+                    context.setSelectedPane(pane1 ? 1 : 2);
+                    if (dir) {
+                        context.loadFolderInPaneAsync(f, pane1);
+                    } else if (f.isFile() || PrivilegeManager.Files.isFile(context, path)) {
+                        if (!isSearchResultsMode) {
+                            context.setCurrentFolder(f.getParentFile(), getOldValues());
+                        }
+                        fileOpener.handleFileClick(f, fileName);
+                    } else {
+                        // Neither confirmed file nor confirmed dir; retry as folder navigation
+                        context.loadFolderInPaneAsync(f, pane1);
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+        });
+    }
+
+    public MainFilesArrayAdapter(MainActivity context, Object[] values, Object parent, boolean pane1, boolean isInZip,
+            String currentZipPath) {
+        pinnedFolders = FolderPins.load(context);
+        final File[] prefetchChildren;
+        if (!isInZip) {
+            File[] sorted = Arrays.copyOf(values, values.length, File[].class);
+            FolderPins.sort(sorted, pinnedFolders);
+            this.values = getNewValues(sorted, (File) parent);
+            prefetchChildren = sorted;
+        } else {
+            this.values = values;
+            prefetchChildren = null;
+        }
+        this.context = context;
+        this.pane1 = pane1;
+        this.isInZip = isInZip;
+        this.currentZipPath = currentZipPath;
+        // Row 0 is the synthetic ".." entry. Remember where it goes instead of
+        // re-deriving it from the row value on every click, so navigating up can
+        // never depend on the row's File/ZipEntryInfo type.
+        if (isInZip) {
+            ZipEntryInfo up = (parent instanceof ZipEntryInfo ze) ? ze : null;
+            this.upZipPath = up != null ? up.getFullPath() : null;
+            this.upZipFile = up != null ? up.getZipFile() : null;
+            this.upFile = null;
+            this.archiveMutable = ArchiveBrowseUtil.isZipLike(this.upZipFile);
+        } else {
+            this.upFile = (File) parent;
+            this.upZipFile = null;
+            this.upZipPath = null;
+            this.archiveMutable = false;
+        }
+        this.rowStyle = new FileRowStyle(context);
+        dialogUtil = context.dialogUtil;
+        uiHelper = context.uiHelper;
+        iconLoader = new FileIconLoader(context, isInZip);
+        if (prefetchChildren != null) {
+            iconLoader.prefetchListingSizes(prefetchChildren);
+        }
+        manifestEditor = new ApkManifestEditor(context, dialogUtil, uiHelper);
+        listPrefs = new ListPrefs(context);
+        checksumDialogs = new ChecksumDialogs(context, dialogUtil);
+        propertiesDialog = new FilePropertiesDialog(context, dialogUtil, checksumDialogs);
+        fileOps = new FileOperationsHelper(context, dialogUtil, this);
+        apkTools = new ApkToolsHandler(context, dialogUtil, uiHelper, pane1, manifestEditor);
+        commandHelper = new CommandHelper(context);
+        batchImages = new BatchImageTools(context, dialogUtil,
+                new BatchImageTools.Selection() {
+                    @Override
+                    public List<File> selectedImages() {
+                        List<File> out = new ArrayList<>();
+                        for (int p : selectedPositions) {
+                             Object o = MainFilesArrayAdapter.this.values[p];
+                            if (o instanceof File f) {
+                                if (f.isFile() && FileUtils.isImageFile(f.getName())) out.add(f);
+                            }
+                        }
+                        return out;
+                    }
+
+                    @Override
+                    public List<File> selectedJpegs() {
+                        List<File> out = new ArrayList<>();
+                        for (File f : selectedImages()) {
+                            if (BatchImageTools.isJpegPath(f.getName())) out.add(f);
+                        }
+                        return out;
+                    }
+                },
+                doneText -> {
+                    clearSelection();
+                    context.loadFolderInPane(pane1 ? context.pane1Folder : context.pane2Folder, pane1);
+                    Extensions.showMessage(context, doneText);
+                });
+        fileOpener = new FileOpener(context, dialogUtil, pane1, apkTools, checksumDialogs, fileOps);
+        entryDialogs = new EntryDialogs(context, dialogUtil, pane1, fileOps,
+                new EntryDialogs.State() {
+                    @Override
+                    public Object[] values() {
+                        // Use the adapter field, not the constructor parameter
+                        return MainFilesArrayAdapter.this.values;
+                    }
+
+                    @Override
+                    public Set<Integer> selectedPositions() {
+                        return selectedPositions;
+                    }
+
+                    @Override
+                    public boolean isInZip() {
+                        return isInZip;
+                    }
+
+                    @Override
+                    public String currentZipPath() {
+                        return currentZipPath;
+                    }
+
+                    @Override
+                    public void clearSelection() {
+                        MainFilesArrayAdapter.this.clearSelection();
+                    }
+                });
+    }
+
+    /** Reloads cached row metrics, date format, and permission display after Settings changes. */
+    public void reloadDisplayPrefs() {
+        rowStyle.reload();
+        iconLoader.reloadDisplayPrefs();
+        notifyDataSetChanged();
+    }
+
+    /** Local directory test, memoized per listing. Never shells out. */
+    private boolean isDirCached(File f) {
+        if (f == null) return false;
+        String key;
+        try {
+            key = f.getAbsolutePath();
+        } catch (Exception ignored) {
+            return isDir(f);
+        }
+        Boolean cached = dirMemo.get(key);
+        if (cached != null) return cached;
+        boolean result = isDir(f);
+        try {
+            dirMemo.put(key, result);
+        } catch (Exception ignored) {
+        }
+        return result;
+    }
+
+    public void openWithForFile(File file, String fileName) {
+        fileOpener.openWithForFile(file, fileName);
+    }
+
+    /** Zip-aware variant so editors launched from an archive know the entry's source. */
+    public void openWithForFile(File file, String fileName, File zipFile, String zipEntryPath) {
+        fileOpener.openWithForFile(file, fileName, zipFile, zipEntryPath);
+    }
+
+    @Override
+    public int getItemCount() { return values.length; }
+
+    public Object getItem(int position) { return values[position]; }
+
+    static class ViewHolder extends RecyclerView.ViewHolder {
+        final TextView fileNameView, fileDateView;
+        final ImageView fileIconView, appBadgeView, pinView;
+        final int defaultNameColor;
+        // Avoid invalidating the background on every bind.
+        int appliedBackgroundColor = -2;
+        View.OnClickListener boundClickListener;
+        View.OnLongClickListener boundLongClickListener;
+        SwipeTouchListener touchListener;
+        /**
+         * Position of the last completed bind. {@link ViewHolder#getBindingAdapterPosition()}
+         * answers NO_POSITION while a row is momentarily detached, which silently
+         * dropped swipes on the first render of a freshly opened folder.
+         */
+        int lastBoundPosition = RecyclerView.NO_POSITION;
+
+        ViewHolder(View v) {
+            super(v);
+            fileNameView = v.findViewById(R.id.fileName);
+            fileIconView = v.findViewById(R.id.fileIcon);
+            appBadgeView = v.findViewById(R.id.appBadge);
+            pinView = v.findViewById(R.id.rowFolderPin);
+            fileDateView = v.findViewById(R.id.fileDate);
+            int color;
+            try {
+                color = fileNameView.getCurrentTextColor();
+            } catch (Exception e) {
+                color = 0xFFFFFFFF;
+            }
+            defaultNameColor = color;
+        }
+    }
+
+    @NonNull
+    @Override
+    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        ViewHolder holder = new ViewHolder(
+                LayoutInflater.from(context).inflate(R.layout.list_file, parent, false));
+        // One gesture detector per row view instead of per bind: building one
+        // allocated a GestureDetector and two interpolators on every bind.
+        holder.touchListener = new SwipeTouchListener(
+                context,
+                v -> {
+                    View.OnClickListener l = holder.boundClickListener;
+                    if (l != null) l.onClick(v);
+                },
+                v -> {
+                    View.OnLongClickListener l = holder.boundLongClickListener;
+                    return l != null && l.onLongClick(v);
+                },
+                () -> {
+                    int live = holder.getBindingAdapterPosition();
+                    return live != RecyclerView.NO_POSITION ? live : holder.lastBoundPosition;
+                },
+                MainFilesArrayAdapter.this,
+                pane1 ? 1 : 2);
+        holder.itemView.setOnTouchListener(holder.touchListener);
+        return holder;
+    }
+
+    /**
+     * Shared runner for external (out-of-process) file actions, used by the
+     * file menu (legacy actions and filemenu.extra hooks alike) and by the
+     * ELF options dialog (dialog.elf.extra hooks). Grants are intent-only:
+     * READ flags on the request plus the data/ClipData URIs; Android manages
+     * the one-shot grant lifetime and no persistent package grant is made, so
+     * no raw path ever crosses the boundary. Dispatch always goes through
+     * {@link ExternalActions#intent} so hook entries carry their own public
+     * action plus plugin/hook/contract and theme extras, and an optional
+     * theme request in the result is surfaced by the parent handler.
+     */
+    public static void runExternalFileAction(MainActivity context,
+                                             ExternalActions.Entry entry,
+                                             List<File> files, List<Uri> uris,
+                                             Runnable onResultCleanup) {
+        Runnable cleanup = () -> {
+            if (onResultCleanup != null) {
+                try { onResultCleanup.run(); } catch (Exception ignored) {}
+            }
+        };
+        try {
+            if (context == null || context.isFinishing() || context.isDestroyed()
+                    || entry == null || entry.plugin == null
+                    || files == null || files.isEmpty() || files.size() > 64
+                    || uris == null || uris.size() != files.size()) {
+                cleanup.run();
+                return;
+            }
+            Intent intent = ExternalActions.intent(context, entry,
+                    PluginContracts.ACTION_FILE_MENU);
+            ArrayList<String> names = new ArrayList<>();
+            for (File f : files) names.add(f.getName());
+            intent.putStringArrayListExtra(PluginContracts.EXTRA_FILE_NAMES, names);
+            String mime = context.getContentResolver().getType(uris.get(0));
+            if (mime == null) mime = "application/octet-stream";
+            intent.setDataAndType(uris.get(0), mime);
+            intent.putExtra(PluginContracts.EXTRA_MIME, mime);
+            ClipData clip = ClipData.newRawUri("files", uris.get(0));
+            for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
+            intent.setClipData(clip);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            PluginTrust.ensureTrusted(context, entry.plugin, () ->
+                    context.launchExternalFile(intent, result -> {
+                        try {
+                            Intent data = result == null ? null : result.getData();
+                            if (result != null && result.getResultCode() == Activity.RESULT_OK) {
+                                PluginThemeRequests.handle(context, entry, data);
+                            }
+                            String msg = data == null ? null : data.getStringExtra(
+                                    PluginContracts.EXTRA_MESSAGE);
+                            if (msg == null || msg.isEmpty()) {
+                                msg = result != null
+                                        && result.getResultCode() == Activity.RESULT_OK
+                                        ? "Done" : "Cancelled";
+                            }
+                            Extensions.showMessage(context, boundedPluginMessage(msg));
+                        } catch (Exception ignored) {
+                        } finally {
+                            cleanup.run();
+                        }
+                    }), cleanup);
+        } catch (Exception ignored) {
+            cleanup.run();
+        }
+    }
+
+    /** Four-arg convenience for callers without result cleanup. */
+    public static void runExternalFileAction(MainActivity context,
+                                             ExternalActions.Entry entry,
+                                             List<File> files, List<Uri> uris) {
+        runExternalFileAction(context, entry, files, uris, null);
+    }
+
+    /** Plugin-supplied result text is clamped before any UI display. */
+    public static String boundedPluginMessage(String message) {
+        if (message == null) return "";
+        try {
+            if (message.length() > MAX_PLUGIN_MESSAGE_CHARS) {
+                return message.substring(0, MAX_PLUGIN_MESSAGE_CHARS);
+            }
+        } catch (Exception ignored) {
+        }
+        return message;
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+        final View convertView = holder.itemView;
+        // Point the row's gesture detector at this adapter before anything can
+        // dispatch, so a recycled row never drives the adapter it was created for.
+        if (holder.touchListener != null) holder.touchListener.rebind(this, pane1 ? 1 : 2);
+        position = holder.getBindingAdapterPosition();
+        if (position < 0 || position >= values.length) return;
+        holder.lastBoundPosition = position;
+        Object item = values[position];
+        File file;
+        ZipEntryInfo entry;
+        String fileName;
+
+        holder.fileNameView.setText("");
+        holder.fileDateView.setText("");
+        holder.fileIconView.setImageDrawable(null);
+        if (holder.appBadgeView != null) {
+            holder.appBadgeView.setImageDrawable(null);
+            holder.appBadgeView.setVisibility(View.GONE);
+            holder.appBadgeView.setTag(null);
+        }
+
+        rowStyle.apply(holder.fileNameView, holder.fileIconView);
+
+        if (isInZip) {
+            entry = (ZipEntryInfo) item;
+            iconLoader.setupZipEntryView(entry, holder.fileIconView, holder.fileDateView);
+            file = null;
+            holder.fileNameView.setText(fileName = entry.getName());
+            if (holder.appBadgeView != null) holder.appBadgeView.setVisibility(View.GONE);
+        } else {
+            entry = null;
+            file = (File) item;
+            holder.fileNameView.setText(fileName = (position == 0 ? ".." : file.getName()));
+            if (position == 0) {
+                iconLoader.setupUpView(holder.fileIconView, holder.fileDateView);
+                if (holder.appBadgeView != null) holder.appBadgeView.setVisibility(View.GONE);
+            } else {
+                iconLoader.setupFileView(file, holder.fileIconView, holder.fileDateView);
+                if (isSearchResultsMode) {
+                    holder.fileDateView.setVisibility(View.VISIBLE);
+                    // getParent() of a SafFile is the percent-encoded synthetic path;
+                    // show the decoded document location instead.
+                    File parentFile = file.getParentFile();
+                    holder.fileDateView.setText(parentFile != null ? SafFile.displayPathOf(parentFile) : "");
+                    if (holder.appBadgeView != null) {
+                        holder.appBadgeView.setImageResource(R.drawable.ic_link_24);
+                        holder.appBadgeView.setVisibility(View.VISIBLE);
+                    }
+                } else if (holder.appBadgeView != null) {
+                    if (isSymlink(file)) {
+                        holder.appBadgeView.setImageResource(R.drawable.ic_link_24);
+                        holder.appBadgeView.setVisibility(View.VISIBLE);
+                    } else if (file.getParent() != null) {
+                        iconLoader.requestRowBadge(file, holder.appBadgeView, file.getParent());
+                    } else {
+                        holder.appBadgeView.setVisibility(View.GONE);
+                    }
+                }
+            }
+        }
+
+        boolean selected = selectedPositions.contains(position);
+        // colorSecondaryContainer is the Material 3 selected-row color: a soft
+        // tint that keeps the row's normal text readable in every theme,
+        // unlike the previous Color.DKGRAY which swallowed dark text in the
+        // light theme.
+        int background = selected ? MaterialColors.getColor(convertView,
+                com.google.android.material.R.attr.colorSecondaryContainer, Color.TRANSPARENT)
+                : Color.TRANSPARENT;
+        if (holder.appliedBackgroundColor != background) {
+            convertView.setBackgroundColor(background);
+            holder.appliedBackgroundColor = background;
+        }
+        try {
+            Integer diffColor = context.getDiffColor(pane1, fileName);
+            if (diffColor != null) {
+                holder.fileNameView.setTextColor(diffColor);
+            } else if (context.isGreen(pane1, fileName)) {
+                holder.fileNameView.setTextColor(GREEN_NAME);
+            } else {
+                holder.fileNameView.setTextColor(holder.defaultNameColor);
+            }
+        } catch (Exception ignored) {}
+        boolean isHidden = false;
+        if (position > 0) {
+            if (file != null) {
+                isHidden = file.getName().startsWith(".") || file.isHidden() || listPrefs.manuallyHidden().contains(file.getPath());
+            } else if (entry != null) {
+                isHidden = entry.getName().startsWith(".") || listPrefs.manuallyHidden().contains(entry.getFullPath());
+            }
+        }
+        if (isHidden) {
+            holder.fileNameView.setAlpha(0.55f);
+            holder.fileIconView.setAlpha(0.55f);
+        } else {
+            holder.fileNameView.setAlpha(1.0f);
+            holder.fileIconView.setAlpha(1.0f);
+        }
+        final int finalPosition = position;
+        final File finalFile = file;
+        final ZipEntryInfo finalEntry = entry;
+        final String finalFileName = fileName;
+        final Object finalItem = item;
+        holder.pinView.setVisibility(position > 0 && file != null && isDirCached(file)
+                && pinnedFolders.contains(FolderPins.key(file)) ? View.VISIBLE : View.GONE);
+
+final View.OnClickListener originalClickListener;
+        if (finalPosition == 0) {
+            // Parent row: never routed through the value at index 0, whose type
+            // differs between plain folders (File) and archives (ZipEntryInfo).
+            // Multi-select taps are intercepted by the touch listener before this
+            // listener runs, so no mode check is needed here.
+            originalClickListener = v -> goUp();
+        } else {
+            originalClickListener = isMultiSelectMode ? v -> {
+                context.clearGreen(pane1);
+                context.setSelectedPane(pane1 ? 1 : 2);
+                handleMultiSelect(finalPosition);
+            } : !isInZip && finalFile != null ?
+                v -> handleRowClick(finalFile, finalFileName) : (View.OnClickListener) v -> {
+                    context.clearGreen(pane1);
+                    context.setSelectedPane(pane1 ? 1 : 2);
+                    if (isInZip)
+                        fileOps.handleZipEntryClick(finalEntry);
+                    else
+                        context.loadFolderInPaneAsync(finalFile, pane1);
+                };
+        }
+
+        holder.boundClickListener = originalClickListener;
+        if (finalPosition == 0) {
+            holder.boundLongClickListener = v -> true;
+        } else {
+            holder.boundLongClickListener = v -> {
+                showRowMenu(holder.getBindingAdapterPosition(), finalFile, finalEntry, finalFileName, finalItem);
+                return true;
+            };
+        }
+    }
+
+    /**
+     * True when every targeted entry is a directory, so file-only actions
+     * (Share, Open with) cannot do anything meaningful and are disabled.
+     */
+    /** True when the menu targets provider documents (single row or any selected row). */
+    private boolean isSafTarget(boolean multi, File file) {
+        if (file instanceof SafFile) return true;
+        if (!multi) return false;
+        for (int bp : selectedPositions) {
+            if (bp > 0 && bp < values.length && values[bp] instanceof SafFile) return true;
+        }
+        return false;
+    }
+
+    private boolean isTargetOnlyFolder(boolean multi, boolean isInZip, File file, ZipEntryInfo entry) {
+        if (multi) {
+            boolean allFolders = !selectedPositions.isEmpty();
+            for (int bp : selectedPositions) {
+                if (bp < 0 || bp >= values.length) {
+                    allFolders = false;
+                    break;
+                }
+                Object obj = values[bp];
+                if (obj instanceof File f) {
+                    if (!f.isDirectory()) {
+                        allFolders = false;
+                        break;
+                    }
+                } else if (obj instanceof ZipEntryInfo ze) {
+                    if (!ze.isDirectory()) {
+                        allFolders = false;
+                        break;
+                    }
+                } else {
+                    allFolders = false;
+                    break;
+                }
+            }
+            return allFolders;
+        }
+        if (isInZip) return entry != null && entry.isDirectory();
+        return file != null && file.isDirectory();
+    }
+
+    private static final class RowMenuState {
+        final int finalPosition;
+        final File file;
+        final ZipEntryInfo entry;
+        final String fileName;
+        final Object item;
+        final boolean multi;
+        final List<FileMenuOrder.MenuItem> visibleMenu;
+        final Set<String> disabledIds;
+        final List<String> targetPaths;
+        final boolean finalAllAlreadyHidden;
+        final List<File> foldersToPin;
+        final boolean removePin;
+        final List<File> pluginFiles;
+        final List<ExternalActions.Entry> externalFileEntries;
+        final List<Uri> externalFileUris;
+        final Object finalCompareFile1;
+        final Object finalCompareFile2;
+        final List<Object> finalDexCompare1;
+        final List<Object> finalDexCompare2;
+        final ProjectStructureReport finalWebPreviewReport;
+
+        RowMenuState(int finalPosition, File file, ZipEntryInfo entry, String fileName, Object item,
+                     boolean multi, List<FileMenuOrder.MenuItem> visibleMenu, Set<String> disabledIds,
+                     List<String> targetPaths, boolean finalAllAlreadyHidden,
+                     List<File> foldersToPin, boolean removePin,
+                     List<File> pluginFiles, List<ExternalActions.Entry> externalFileEntries,
+                     List<Uri> externalFileUris, Object finalCompareFile1, Object finalCompareFile2,
+                     List<Object> finalDexCompare1, List<Object> finalDexCompare2,
+                     ProjectStructureReport finalWebPreviewReport) {
+            this.finalPosition = finalPosition;
+            this.file = file;
+            this.entry = entry;
+            this.fileName = fileName;
+            this.item = item;
+            this.multi = multi;
+            this.visibleMenu = visibleMenu;
+            this.disabledIds = disabledIds;
+            this.targetPaths = targetPaths;
+            this.finalAllAlreadyHidden = finalAllAlreadyHidden;
+            this.foldersToPin = foldersToPin;
+            this.removePin = removePin;
+            this.pluginFiles = pluginFiles;
+            this.externalFileEntries = externalFileEntries;
+            this.externalFileUris = externalFileUris;
+            this.finalCompareFile1 = finalCompareFile1;
+            this.finalCompareFile2 = finalCompareFile2;
+            this.finalDexCompare1 = finalDexCompare1;
+            this.finalDexCompare2 = finalDexCompare2;
+            this.finalWebPreviewReport = finalWebPreviewReport;
+        }
+    }
+
+    private RowMenuState buildRowMenuState(int finalPosition, File file, ZipEntryInfo entry,
+                                           String fileName, Object item) {
+        boolean multi = !selectedPositions.isEmpty();
+        String direction = pane1 ? "->" : "<-";
+        boolean canMutate = !isInZip || archiveMutable;
+        List<FileMenuOrder.MenuItem> visibleMenu = new ArrayList<>();
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.COPY, FileMenuOrder.labelFor(context, FileMenuOrder.COPY, direction)));
+        if (canMutate) {
+            visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.MOVE, FileMenuOrder.labelFor(context, FileMenuOrder.MOVE, direction)));
+            visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.RENAME, FileMenuOrder.labelFor(context, FileMenuOrder.RENAME, direction)));
+            visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.DELETE, FileMenuOrder.labelFor(context, FileMenuOrder.DELETE, direction)));
+        }
+
+        final List<String> targetPaths = new ArrayList<>();
+        if (multi) {
+            for (int bp : selectedPositions) {
+                if (bp >= 0 && bp < values.length) {
+                    Object obj = values[bp];
+                    if (obj instanceof File) targetPaths.add(((File) obj).getPath());
+                    else if (obj instanceof ZipEntryInfo) targetPaths.add(((ZipEntryInfo) obj).getFullPath());
+                }
+            }
+        } else {
+            if (file != null) targetPaths.add(file.getPath());
+            else if (entry != null) targetPaths.add(entry.getFullPath());
+        }
+
+        Set<String> disabledIds = new HashSet<>();
+        boolean isTargetFolder = isTargetOnlyFolder(multi, isInZip, file, entry);
+        List<File> foldersToPin = new ArrayList<>();
+        if (!isInZip && isTargetFolder) {
+            if (multi) {
+                for (int selected : selectedPositions)
+                    if (selected > 0 && selected < values.length && values[selected] instanceof File folder)
+                        foldersToPin.add(folder);
+            } else if (file != null) foldersToPin.add(file);
+        }
+        boolean unpin = !foldersToPin.isEmpty();
+        for (File folder : foldersToPin) unpin &= pinnedFolders.contains(FolderPins.key(folder));
+        final boolean removePin = unpin;
+        if (!foldersToPin.isEmpty()) visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.PIN_FOLDER,
+                context.getString(removePin ? R.string.unpin_folder : R.string.pin_folder)));
+        if (FilePropertiesDialog.canCreateSymlinkForTarget(context, file, pane1, multi, isInZip)) {
+            visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.SYMLINK,
+                    FileMenuOrder.labelFor(context, FileMenuOrder.SYMLINK, direction)));
+        }
+        if (isTargetFolder) {
+            disabledIds.add(FileMenuOrder.OPEN_WITH);
+        }
+        if (context.arePanesInSameFolder()) {
+            disabledIds.add(FileMenuOrder.MOVE);
+        }
+        if (!isInZip && isSafTarget(multi, file)) {
+            disabledIds.add(FileMenuOrder.BATCH_SIGN);
+            disabledIds.add(FileMenuOrder.BATCH_OPT);
+            disabledIds.add(FileMenuOrder.BATCH_INSTALL);
+            disabledIds.add(FileMenuOrder.BATCH_CROP);
+            disabledIds.add(FileMenuOrder.BATCH_EXIF);
+            disabledIds.add(FileMenuOrder.BATCH_STRIP_META);
+            disabledIds.add(FileMenuOrder.CMD);
+        }
+
+        Set<String> manualHidden = listPrefs.manuallyHidden();
+        boolean allAlreadyHidden = !targetPaths.isEmpty();
+        for (String tp : targetPaths) {
+            if (!manualHidden.contains(tp)) {
+                allAlreadyHidden = false;
+                break;
+            }
+        }
+        String hideLabel = allAlreadyHidden ? context.getString(R.string.unhide) : context.getString(R.string.hide);
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.HIDE, hideLabel));
+
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.COMPRESS, FileMenuOrder.labelFor(context, FileMenuOrder.COMPRESS, direction)));
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.PROPERTIES, FileMenuOrder.labelFor(context, FileMenuOrder.PROPERTIES, direction)));
+        String shareLabel = isTargetFolder ? context.getString(R.string.share_zip) : FileMenuOrder.labelFor(context, FileMenuOrder.SHARE, direction);
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.SHARE, shareLabel));
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.OPEN_WITH, FileMenuOrder.labelFor(context, FileMenuOrder.OPEN_WITH, direction)));
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.BOOKMARK, FileMenuOrder.labelFor(context, FileMenuOrder.BOOKMARK, direction)));
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CMD, FileMenuOrder.labelFor(context, FileMenuOrder.CMD, direction)));
+        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CHECK, FileMenuOrder.labelFor(context, FileMenuOrder.CHECK, direction)));
+
+        if (!isInZip) {
+            boolean canRestore = false;
+            if (multi) {
+                canRestore = !selectedPositions.isEmpty();
+                for (int bp : selectedPositions) {
+                    if (bp < 0 || bp >= values.length || !(values[bp] instanceof File f)
+                            || !BackupOpenPolicy.isBackupName(f.getName())) {
+                        canRestore = false;
+                        break;
+                    }
+                }
+            } else if (file != null && BackupOpenPolicy.isBackupName(file.getName())) {
+                canRestore = true;
+            }
+            if (canRestore) {
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.RESTORE, FileMenuOrder.labelFor(context, FileMenuOrder.RESTORE, direction)));
+            }
+        }
+
+        if (multi && !isInZip) {
+            boolean allApks = true;
+            for (int bp : selectedPositions) {
+                Object selected = values[bp];
+                if (!(selected instanceof File) || !((File) selected).getName().toLowerCase(Locale.ENGLISH).endsWith(".apk")) {
+                    allApks = false;
+                    break;
+                }
+            }
+            if (allApks) {
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.BATCH_SIGN, FileMenuOrder.labelFor(context, FileMenuOrder.BATCH_SIGN, direction)));
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.BATCH_OPT, FileMenuOrder.labelFor(context, FileMenuOrder.BATCH_OPT, direction)));
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.BATCH_INSTALL, FileMenuOrder.labelFor(context, FileMenuOrder.BATCH_INSTALL, direction)));
+            }
+            boolean hasImage = false;
+            for (int bp : selectedPositions) {
+                Object selected = values[bp];
+                if (selected instanceof File && FileUtils.isImageFile(((File) selected).getName())) {
+                    hasImage = true;
+                    break;
+                }
+            }
+            if (hasImage) {
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.BATCH_CROP, FileMenuOrder.labelFor(context, FileMenuOrder.BATCH_CROP, direction)));
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.BATCH_EXIF, FileMenuOrder.labelFor(context, FileMenuOrder.BATCH_EXIF, direction)));
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.BATCH_STRIP_META, FileMenuOrder.labelFor(context, FileMenuOrder.BATCH_STRIP_META, direction)));
+            }
+        }
+
+        if (!multi && !isInZip && file != null && !file.isDirectory() && (ArchiveUtil.isSupportedArchive(fileName) || ArchiveBrowseUtil.isBrowsable(file) || ArchiveUtil.isMiuiOrAndroidBackup(file))) {
+            visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.EXTRACT, FileMenuOrder.labelFor(context, FileMenuOrder.EXTRACT, direction)));
+        }
+
+        if (!multi && !isInZip && file != null && !file.isDirectory() && !ApkIconHelper.isApkLikeFile(fileName)
+                && (ArchiveUtil.isSupportedArchive(fileName)
+                    || ArchiveBrowseUtil.isBrowsable(file)
+                    || ArchiveUtil.isMiuiOrAndroidBackup(file)
+                    || SplitArchiveUtil.isSplitArchive(file)
+                    || SplitArchiveUtil.detectMergedExtension(file) != null)) {
+            visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.SPLIT, FileMenuOrder.labelFor(context, FileMenuOrder.SPLIT, direction)));
+        }
+
+        if (multi && !isInZip && selectedPositions.size() >= 2) {
+            List<File> selectedFiles = new ArrayList<>();
+            boolean allValidFiles = true;
+            for (int pos : selectedPositions) {
+                if (pos >= 0 && pos < values.length && values[pos] instanceof File f) {
+                    if (f.isFile() && !ApkIconHelper.isApkLikeFile(f.getName())) {
+                        selectedFiles.add(f);
+                    } else {
+                        allValidFiles = false;
+                        break;
+                    }
+                } else {
+                    allValidFiles = false;
+                    break;
+                }
+            }
+            if (allValidFiles && selectedFiles.size() >= 2 && SplitArchiveUtil.areMergeableParts(selectedFiles)) {
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.MERGE_SPLIT, FileMenuOrder.labelFor(context, FileMenuOrder.MERGE_SPLIT, direction)));
+            }
+        }
+
+        RecyclerView.Adapter a = ((RecyclerView) context.findViewById(pane1 ? R.id.listViewPane2 : R.id.listViewPane1)).getAdapter();
+        Object compareFile1 = null;
+        Object compareFile2 = null;
+        List<Object> dexCompareItems1 = null;
+        List<Object> dexCompareItems2 = null;
+        Object[] pair = null;
+
+        if (selectedPositions.size() == 2) {
+            Iterator<Integer> it = selectedPositions.iterator();
+            int i1 = it.next();
+            int i2 = it.next();
+            if (i1 >= 0 && i1 < values.length && i2 >= 0 && i2 < values.length) {
+                Object o1 = values[i1];
+                Object o2 = values[i2];
+                if (isComparableEntry(o1) && isComparableEntry(o2)) {
+                    compareFile1 = o1;
+                    compareFile2 = o2;
+                    pair = new Object[]{o1, o2};
+                    List<Object> sameDex1 = singleDexItemList(o1);
+                    List<Object> sameDex2 = singleDexItemList(o2);
+                    if (sameDex1 != null && sameDex2 != null) {
+                        dexCompareItems1 = sameDex1;
+                        dexCompareItems2 = sameDex2;
+                        visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CMP_DEX, FileMenuOrder.labelFor(context, FileMenuOrder.CMP_DEX, direction)));
+                    }
+                }
+            }
+        } else if (a instanceof MainFilesArrayAdapter otherPaneAdapter) {
+            dexCompareItems1 = collectDexCompareItems();
+            dexCompareItems2 = otherPaneAdapter.collectDexCompareItems();
+            if (dexCompareItems1 != null && dexCompareItems2 != null) {
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CMP_DEX, FileMenuOrder.labelFor(context, FileMenuOrder.CMP_DEX, direction)));
+            }
+            if (selectedPositions.size() == 1 && otherPaneAdapter.selectedPositions.size() == 1) {
+                int i1 = selectedPositions.iterator().next();
+                int i2 = otherPaneAdapter.selectedPositions.iterator().next();
+                if (i1 >= 0 && i1 < values.length && i2 >= 0 && i2 < otherPaneAdapter.values.length) {
+                    Object o1 = values[i1];
+                    Object o2 = otherPaneAdapter.values[i2];
+                    if (isComparableEntry(o1) && isComparableEntry(o2)) {
+                        compareFile1 = o1;
+                        compareFile2 = o2;
+                        pair = new Object[]{o1, o2};
+                    }
+                }
+            }
+        }
+
+        if (pair != null) {
+            Object o1 = pair[0];
+            Object o2 = pair[1];
+            String name1 = o1 instanceof File ? ((File) o1).getName() : ((ZipEntryInfo) o1).getName();
+            String name2 = o2 instanceof File ? ((File) o2).getName() : ((ZipEntryInfo) o2).getName();
+            String ext1 = FilenameUtils.getExtension(BackupOpenPolicy.originalName(name1)).toLowerCase(Locale.ROOT);
+            String ext2 = FilenameUtils.getExtension(BackupOpenPolicy.originalName(name2)).toLowerCase(Locale.ROOT);
+            boolean isZip1 = ext1.equals("zip") || ext1.equals("apk") || ext1.equals("jar");
+            boolean isZip2 = ext2.equals("zip") || ext2.equals("apk") || ext2.equals("jar");
+            boolean isArsc1 = ext1.equals("arsc") || ext1.equals("apk");
+            boolean isArsc2 = ext2.equals("arsc") || ext2.equals("apk");
+            if (isZip1 && isZip2) visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CMP_ZIP, FileMenuOrder.labelFor(context, FileMenuOrder.CMP_ZIP, direction)));
+            if (isArsc1 && isArsc2) visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CMP_ARSC, FileMenuOrder.labelFor(context, FileMenuOrder.CMP_ARSC, direction)));
+            if (!isZip1 && !isZip2 && !ext1.equals("arsc") && !ext2.equals("arsc")) {
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CMP_TEXT, FileMenuOrder.labelFor(context, FileMenuOrder.CMP_TEXT, direction)));
+                if (o1 instanceof File && o2 instanceof File
+                        && !((File) o1).isDirectory() && !((File) o2).isDirectory())
+                    visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CMP_HASH, FileMenuOrder.labelFor(context, FileMenuOrder.CMP_HASH, direction)));
+            }
+            if (ext1.equals("apk") && ext2.equals("apk")
+                    && o1 instanceof File && o2 instanceof File)
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.CMP_APK, FileMenuOrder.labelFor(context, FileMenuOrder.CMP_APK, direction)));
+        }
+
+        final List<File> pluginFiles = new ArrayList<>();
+        if (!isInZip) {
+            if (multi) {
+                for (int fp : selectedPositions) {
+                    Object o = values[fp];
+                    if (o instanceof File) pluginFiles.add((File) o);
+                }
+            } else if (file != null) {
+                pluginFiles.add(file);
+            }
+            if (!pluginFiles.isEmpty()) {
+                for (FileMenuAction action : ExtensionRegistry.fileMenuActions()) {
+                    if (action == null || action.id() == null) continue;
+                    boolean show = false;
+                    try {
+                        show = action.visibleFor(pluginFiles);
+                    } catch (Exception ignored) {
+                    }
+                    if (show) {
+                        String label = action.label() == null || action.label().isEmpty()
+                                ? action.id() : action.label();
+                        visibleMenu.add(new FileMenuOrder.MenuItem(action.id(), label));
+                    }
+                }
+            }
+        }
+
+        final List<ExternalActions.Entry> externalFileEntries = new ArrayList<>();
+        final List<Uri> externalFileUris;
+        if (!isInZip && !pluginFiles.isEmpty()) {
+            List<Uri> staged = ExternalActions.stageUris(context, pluginFiles);
+            if (staged != null && staged.size() == pluginFiles.size()) {
+                for (ExternalActions.Entry e : ExternalActions.fileEntries(context, pluginFiles)) {
+                    if (e == null || e.id == null) continue;
+                    externalFileEntries.add(e);
+                    String label = e.title == null || e.title.isEmpty() ? e.id : e.title;
+                    visibleMenu.add(new FileMenuOrder.MenuItem(e.id, label));
+                }
+            }
+            externalFileUris = staged;
+        } else {
+            externalFileUris = null;
+        }
+
+        ProjectStructureReport webPreviewReport = null;
+        if (!multi && !isInZip && file != null && file.canRead() && WebProjectDetector.isQuickCandidate(file)) {
+            webPreviewReport = WebProjectDetector.detectSync(file);
+            if (webPreviewReport != null && webPreviewReport.isPreviewable()) {
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.WEB_PREVIEW_OPEN,
+                        FileMenuOrder.labelFor(context, FileMenuOrder.WEB_PREVIEW_OPEN, direction)));
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.WEB_PREVIEW_PROJECT,
+                        FileMenuOrder.labelFor(context, FileMenuOrder.WEB_PREVIEW_PROJECT, direction)));
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.WEB_PREVIEW_ADD_LIBRARY,
+                        FileMenuOrder.labelFor(context, FileMenuOrder.WEB_PREVIEW_ADD_LIBRARY, direction)));
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.WEB_PREVIEW_INSPECT,
+                        FileMenuOrder.labelFor(context, FileMenuOrder.WEB_PREVIEW_INSPECT, direction)));
+                visibleMenu.add(new FileMenuOrder.MenuItem(FileMenuOrder.WEB_PREVIEW_REFRESH,
+                        FileMenuOrder.labelFor(context, FileMenuOrder.WEB_PREVIEW_REFRESH, direction)));
+            }
+        }
+
+        return new RowMenuState(finalPosition, file, entry, fileName, item, multi, visibleMenu, disabledIds,
+                targetPaths, allAlreadyHidden, foldersToPin, removePin, pluginFiles,
+                externalFileEntries, externalFileUris, compareFile1, compareFile2,
+                dexCompareItems1, dexCompareItems2, webPreviewReport);
+    }
+
+    private void dispatchRowMenuAction(RowMenuState s, String actionId) {
+        final int finalPosition = s.finalPosition;
+        final File file = s.file;
+        final ZipEntryInfo entry = s.entry;
+        final String fileName = s.fileName;
+        final Object item = s.item;
+        final boolean multi = s.multi;
+        try {
+            FileMenuAction pluginAction = ExtensionRegistry.findFileMenu(actionId);
+            if (pluginAction != null) {
+                pluginAction.run(context, s.pluginFiles);
+                return;
+            }
+            ExternalActions.Entry externalFile =
+                    ExternalActions.findById(s.externalFileEntries, actionId);
+            if (externalFile != null) {
+                runExternalFileAction(context, externalFile, s.pluginFiles, s.externalFileUris);
+                return;
+            }
+            switch (actionId) {
+                case FileMenuOrder.CMP_DEX:
+                    if (s.finalDexCompare1 != null && s.finalDexCompare2 != null) {
+                        if (allRealFiles(s.finalDexCompare1) && allRealFiles(s.finalDexCompare2)) {
+                            new CompareDexOptionsDialog(context, toFileList(s.finalDexCompare1), toFileList(s.finalDexCompare2)).show();
+                        } else {
+                            AppExecutors.io().execute(() -> {
+                                try {
+                                    List<File> f1 = resolveCompareFileList(s.finalDexCompare1);
+                                    List<File> f2 = resolveCompareFileList(s.finalDexCompare2);
+                                    if (!f1.isEmpty() && !f2.isEmpty()) {
+                                        AppExecutors.runOnUiIfAlive(context, () -> new CompareDexOptionsDialog(context, f1, f2).show());
+                                    }
+                                } catch (Exception e) {
+                                    if (!io.github.abdurazaaqmohammed.util.io.TransferCancelledException.isCancellation(e)) {
+                                        AppExecutors.runOnUiIfAlive(context, () -> new ErrorUtil(context).showError(e));
+                                    }
+                                }
+                            });
+                        }
+                    }
+                    return;
+                case FileMenuOrder.CMP_TEXT:
+                    context.startActivity(new Intent(context, CompareTextActivity.class)
+                            .putExtra("file1", s.finalCompareFile1 instanceof File ? ((File) s.finalCompareFile1).getAbsolutePath() : ((ZipEntryInfo) s.finalCompareFile1).getFullPath())
+                            .putExtra("file2", s.finalCompareFile2 instanceof File ? ((File) s.finalCompareFile2).getAbsolutePath() : ((ZipEntryInfo) s.finalCompareFile2).getFullPath())
+                            .putExtra("isZip1", s.finalCompareFile1 instanceof ZipEntryInfo)
+                            .putExtra("isZip2", s.finalCompareFile2 instanceof ZipEntryInfo)
+                            .putExtra("zip1", s.finalCompareFile1 instanceof ZipEntryInfo ? ((ZipEntryInfo) s.finalCompareFile1).getZipFile().getAbsolutePath() : null)
+                            .putExtra("zip2", s.finalCompareFile2 instanceof ZipEntryInfo ? ((ZipEntryInfo) s.finalCompareFile2).getZipFile().getAbsolutePath() : null)
+                    );
+                    return;
+                case FileMenuOrder.CMP_ZIP:
+                    new CompareZipDialog(context,
+                            s.finalCompareFile1 instanceof File ? (File) s.finalCompareFile1 : ((ZipEntryInfo) s.finalCompareFile1).getZipFile(),
+                            s.finalCompareFile2 instanceof File ? (File) s.finalCompareFile2 : ((ZipEntryInfo) s.finalCompareFile2).getZipFile()
+                    ).show();
+                    return;
+                case FileMenuOrder.CMP_ARSC:
+                    AppExecutors.io().execute(() -> {
+                        try {
+                            File f1 = resolveCompareFile(s.finalCompareFile1);
+                            File f2 = resolveCompareFile(s.finalCompareFile2);
+                            if (f1 != null && f2 != null) {
+                                AppExecutors.runOnUiIfAlive(context, () -> new CompareArscDialog(context, f1.getAbsolutePath(), f2.getAbsolutePath()).show());
+                            }
+                        } catch (Exception e) {
+                            if (!io.github.abdurazaaqmohammed.util.io.TransferCancelledException.isCancellation(e)) {
+                                AppExecutors.runOnUiIfAlive(context, () -> new ErrorUtil(context).showError(e));
+                            }
+                        }
+                    });
+                    return;
+                case FileMenuOrder.CMP_HASH:
+                    checksumDialogs.showCompareHashesDialog((File) s.finalCompareFile1, (File) s.finalCompareFile2);
+                    return;
+                case FileMenuOrder.CHECK:
+                    if (isInZip) {
+                        if (multi) {
+                            Extensions.showMessage(context, R.string.checksums_for_multiple_zip_entries_not_supported);
+                        } else {
+                            ZipEntryInfo zipEntry = (ZipEntryInfo) item;
+                            if (!zipEntry.isDirectory()) {
+                                checksumDialogs.showZipEntryChecksumsDialog(zipEntry);
+                            }
+                        }
+                        return;
+                    }
+                    List<File> checksumFiles = new ArrayList<>();
+                    if (multi) {
+                        for (int cmdPos : selectedPositions) {
+                            Object sel = values[cmdPos];
+                            if (sel instanceof File cf && cf.isFile()) checksumFiles.add(cf);
+                        }
+                    } else if (file.isDirectory()) {
+                        File[] kids = file.listFiles();
+                        if (kids != null) for (File k : kids) if (k.isFile()) checksumFiles.add(k);
+                    } else {
+                        checksumFiles.add(file);
+                    }
+                    if (checksumFiles.isEmpty()) {
+                        Extensions.showMessage(context, R.string.no_files_found);
+                        return;
+                    }
+                    checksumDialogs.showChecksumsDialog(checksumFiles);
+                    return;
+                case FileMenuOrder.CMP_APK:
+                    apkTools.showCompareApksDialog((File) s.finalCompareFile1, (File) s.finalCompareFile2);
+                    return;
+                case FileMenuOrder.BATCH_SIGN: {
+                    List<File> apks = new ArrayList<>();
+                    if (multi) {
+                        for (int bp : selectedPositions) apks.add((File) values[bp]);
+                    } else if (file != null) {
+                        apks.add(file);
+                    }
+                    apkTools.batchSignApks(apks);
+                    return;
+                }
+                case FileMenuOrder.BATCH_OPT: {
+                    List<File> apks = new ArrayList<>();
+                    if (multi) {
+                        for (int bp : selectedPositions) apks.add((File) values[bp]);
+                    } else if (file != null) {
+                        apks.add(file);
+                    }
+                    apkTools.batchOptimizeApks(apks);
+                    return;
+                }
+                case FileMenuOrder.BATCH_INSTALL: {
+                    if (multi) {
+                        for (int bp : selectedPositions) InstallUtil.installApkWithDialog(context, (File) values[bp]);
+                    } else if (file != null) {
+                        InstallUtil.installApkWithDialog(context, file);
+                    }
+                    return;
+                }
+                case FileMenuOrder.BATCH_CROP: {
+                    batchImages.batchCrop();
+                    return;
+                }
+                case FileMenuOrder.BATCH_EXIF: {
+                    batchImages.batchExif();
+                    return;
+                }
+                case FileMenuOrder.BATCH_STRIP_META: {
+                    batchImages.batchStrip();
+                    return;
+                }
+                case FileMenuOrder.CMD:
+                    if (isInZip) {
+                        Extensions.showMessage(context, R.string.command_helper_not_supported_for_zip_entries);
+                        return;
+                    }
+                    ArrayList<String> cmdFilePaths = new ArrayList<>();
+                    if (multi) {
+                        for (int cmdPos : selectedPositions) cmdFilePaths.add(((File) values[cmdPos]).getAbsolutePath());
+                    } else {
+                        cmdFilePaths.add(file.getAbsolutePath());
+                    }
+                    commandHelper.showCommandHelperDialog(cmdFilePaths);
+                    return;
+                case FileMenuOrder.EXTRACT:
+                    if (isInZip || multi) return;
+                    fileOps.extractArchive(file);
+                    return;
+                case FileMenuOrder.SPLIT:
+                    if (isInZip || multi) return;
+                    SplitDialog.showSplit(context, file);
+                    return;
+                case FileMenuOrder.MERGE_SPLIT:
+                    if (isInZip) return;
+                    if (multi) {
+                        List<File> partsToMerge = new ArrayList<>();
+                        for (int pos : selectedPositions) {
+                            if (pos >= 0 && pos < values.length && values[pos] instanceof File f) {
+                                if (f.isFile()) partsToMerge.add(f);
+                            }
+                        }
+                        SplitDialog.showMerge(context, partsToMerge);
+                    } else {
+                        SplitDialog.showMerge(context, file);
+                    }
+                    return;
+                case FileMenuOrder.WEB_PREVIEW_OPEN:
+                    if (file != null) {
+                        WebPreviewActionHandler.openWithWebPreview(
+                                context, file, WebPreviewManager.ToolTarget.PROJECT_PREVIEW, null);
+                    }
+                    return;
+                case FileMenuOrder.WEB_PREVIEW_PROJECT:
+                    if (file != null) {
+                        WebPreviewActionHandler.openWithWebPreview(
+                                context, file, WebPreviewManager.ToolTarget.LIVE_RELOAD, null);
+                    }
+                    return;
+                case FileMenuOrder.WEB_PREVIEW_ADD_LIBRARY:
+                    if (file != null) {
+                        WebPreviewActionHandler.addToLibrary(context, file);
+                    }
+                    return;
+                case FileMenuOrder.WEB_PREVIEW_INSPECT:
+                    if (file != null && s.finalWebPreviewReport != null) {
+                        WebPreviewActionHandler.inspectStructure(context, file, s.finalWebPreviewReport);
+                    }
+                    return;
+                case FileMenuOrder.WEB_PREVIEW_REFRESH:
+                    if (file != null) {
+                        WebPreviewActionHandler.refreshDetection(context, file, refreshed -> {
+                            if (finalPosition >= 0) notifyItemChanged(finalPosition);
+                            else context.reloadCurrentFolder();
+                        });
+                    }
+                    return;
+                default:
+                    switch (actionId) {
+                        case FileMenuOrder.COPY:
+                            if (multi) {
+                                List<Object> itemsToCopy = new ArrayList<>();
+                                for (int f : selectedPositions) itemsToCopy.add(values[f]);
+                                fileOps.copyItemsAsync(itemsToCopy);
+                            } else fileOps.copyAsync(item);
+                            break;
+                        case FileMenuOrder.MOVE:
+                            if (context.arePanesInSameFolder()) {
+                                Extensions.showMessage(context,
+                                        context.getString(R.string.move) + ": "
+                                                + context.getString(R.string.same_pane_move_hint));
+                                break;
+                            }
+                            entryDialogs.showMoveDialog(finalPosition, file, entry, multi);
+                            break;
+                        case FileMenuOrder.RENAME:
+                            entryDialogs.showRenameDialog(finalPosition, file, entry, fileName, multi);
+                            break;
+                        case FileMenuOrder.DELETE:
+                            entryDialogs.showDeleteDialog(finalPosition, file, entry, multi);
+                            break;
+                        case FileMenuOrder.HIDE:
+                            if (s.finalAllAlreadyHidden) {
+                                for (String tp : s.targetPaths) listPrefs.unhide(tp);
+                            } else {
+                                for (String tp : s.targetPaths) listPrefs.hide(tp);
+                            }
+                            if (multi) {
+                                clearSelection();
+                            }
+                            AppExecutors.runOnUiIfAlive(context, () -> {
+                                context.reloadCurrentFolder();
+                                if (context.isSameLocationInPanes()) {
+                                    context.reloadPane(!pane1, false);
+                                }
+                            });
+                            break;
+                        case FileMenuOrder.COMPRESS:
+                            entryDialogs.showCompressDialog(file, fileName, multi);
+                            break;
+                        case FileMenuOrder.RESTORE:
+                            entryDialogs.showRestoreDialog(finalPosition, file, multi);
+                            break;
+                        case FileMenuOrder.PROPERTIES:
+                            String displayNames = finalPosition >= 0
+                                    ? entryDialogs.getFilesToDisplay(multi, finalPosition).toString()
+                                    : fileName;
+                            propertiesDialog.show(multi, values, selectedPositions, isInZip, file, entry, fileName, displayNames);
+                            break;
+                        case FileMenuOrder.SHARE:
+                            if (isInZip && multi) {
+                                List<ZipEntryInfo> shareEntries = new ArrayList<>();
+                                for (int sp : selectedPositions) {
+                                    if (sp >= 0 && sp < values.length && values[sp] instanceof ZipEntryInfo ze) {
+                                        shareEntries.add(ze);
+                                    }
+                                }
+                                boolean allZipDirs = !shareEntries.isEmpty();
+                                for (ZipEntryInfo ze : shareEntries) {
+                                    if (!ze.isDirectory()) {
+                                        allZipDirs = false;
+                                        break;
+                                    }
+                                }
+                                if (allZipDirs && shareEntries.size() == 1) {
+                                    fileOpener.shareZipFolderAsZip(shareEntries.get(0));
+                                } else {
+                                    List<ZipEntryInfo> plainEntries = new ArrayList<>();
+                                    for (ZipEntryInfo ze : shareEntries) {
+                                        if (!ze.isDirectory()) plainEntries.add(ze);
+                                    }
+                                    if (plainEntries.size() == 1) fileOpener.shareZipEntry(plainEntries.get(0), plainEntries.get(0).getName());
+                                    else if (plainEntries.size() > 1) fileOpener.shareZipEntries(plainEntries);
+                                }
+                            } else if (isInZip) {
+                                if (entry != null && entry.isDirectory()) {
+                                    fileOpener.shareZipFolderAsZip(entry);
+                                } else {
+                                    fileOpener.shareZipEntry(item, fileName);
+                                }
+                            } else if (multi) {
+                                List<File> shareFiles = new ArrayList<>();
+                                for (int sp : selectedPositions) {
+                                    if (sp >= 0 && sp < values.length && values[sp] instanceof File f) {
+                                        shareFiles.add(f);
+                                    }
+                                }
+                                List<File> folders = new ArrayList<>();
+                                List<File> plainFiles = new ArrayList<>();
+                                for (File f : shareFiles) {
+                                    if (f.isDirectory()) folders.add(f);
+                                    else plainFiles.add(f);
+                                }
+                                if (!folders.isEmpty() && plainFiles.isEmpty()) {
+                                    if (folders.size() == 1) fileOpener.shareFolderAsZip(folders.get(0));
+                                    else fileOpener.shareFoldersAsZip(folders);
+                                } else if (folders.isEmpty() && !plainFiles.isEmpty()) {
+                                    if (plainFiles.size() == 1) {
+                                        File only = plainFiles.get(0);
+                                        fileOpener.withReadableCopy(only, readable -> {
+                                            Uri uri = FileProvider.getUriForFile(context, "com.shark.xfilemanager.provider", readable);
+                                            String shareMime = MimeUtil.getMimeTypeForAction(context, readable);
+                                            context.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
+                                                    .setType(shareMime != null ? shareMime : "application/octet-stream")
+                                                    .putExtra(Intent.EXTRA_STREAM, uri)
+                                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share " + only.getName()));
+                                        });
+                                    } else if (plainFiles.size() > 1) {
+                                        List<Uri> uris = Collections.synchronizedList(new ArrayList<>());
+                                        AtomicInteger pending = new AtomicInteger(plainFiles.size());
+                                        for (File sf : plainFiles) {
+                                            fileOpener.withReadableCopy(sf, readable -> {
+                                                try {
+                                                    Uri uri = FileProvider.getUriForFile(context, "com.shark.xfilemanager.provider", readable);
+                                                    uris.add(uri);
+                                                } catch (Exception ignored) {
+                                                }
+                                                if (pending.decrementAndGet() == 0) {
+                                                    Intent intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                                                    intent.setType("*/*");
+                                                    intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, new ArrayList<>(uris));
+                                                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                                    context.startActivity(Intent.createChooser(intent, "Share " + uris.size() + " files"));
+                                                }
+                                            });
+                                        }
+                                    }
+                                } else if (!folders.isEmpty() && !plainFiles.isEmpty()) {
+                                    fileOpener.shareMixedFilesAndFolders(folders, plainFiles);
+                                }
+                            } else if (file != null && file.isDirectory()) {
+                                fileOpener.shareFolderAsZip(file);
+                            } else fileOpener.withReadableCopy(file, readable -> {
+                                Uri uri = FileProvider.getUriForFile(context, "com.shark.xfilemanager.provider", readable);
+                                String shareMime = MimeUtil.getMimeTypeForAction(context, readable);
+                                context.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType(shareMime != null ? shareMime : "application/octet-stream").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share " + fileName));
+                            });
+                            break;
+                        case FileMenuOrder.OPEN_WITH:
+                            if (isInZip) {
+                                fileOpener.openWithZipEntry(item, fileName);
+                            } else fileOpener.showOpenWithDialog(file, fileName);
+                            break;
+                        case FileMenuOrder.BOOKMARK:
+                            if (!isInZip) context.addBookmark(file);
+                            break;
+                        case FileMenuOrder.PIN_FOLDER:
+                            FolderPins.set(context, s.foldersToPin, !s.removePin);
+                            clearSelection();
+                            context.reloadPane(pane1, false);
+                            if (context.isSameLocationInPanes()) context.reloadPane(!pane1, false);
+                            Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.ACTION);
+                            break;
+                        case FileMenuOrder.SYMLINK:
+                            if (FilePropertiesDialog.canCreateSymlinkForTarget(context, file, pane1, multi, isInZip)) {
+                                propertiesDialog.showCreateSymlinkDialog(file, pane1);
+                            }
+                            break;
+                    }
+                    break;
+            }
+        } catch (Exception e) {
+            new ErrorUtil(context).showError(e);
+        }
+    }
+
+    /**
+     * Runs a file long-press menu action against the current selection. Used by
+     * configurable bottom-bar buttons so they share the exact same dispatcher,
+     * visibility rules and safety guards as the row menu. Returns true when the
+     * action was scheduled (or rejected with its own message).
+     */
+    public boolean executeFileMenuAction(String actionId) {
+        if (actionId == null || selectedPositions.isEmpty()) return false;
+        // Snapshot on the UI thread before any background menu building. The
+        // user can keep selecting or navigate panes while this runs, so the
+        // dispatch below only proceeds if the adapter and selection are still
+        // the ones this action was started for.
+        final Set<Integer> selectionSnapshot = new HashSet<>(selectedPositions);
+        // These two row-menu entries are silently skipped inside archives;
+        // surface that instead of leaving a dead bottom-bar button.
+        if (isInZip && (FileMenuOrder.COMPRESS.equals(actionId)
+                || FileMenuOrder.BOOKMARK.equals(actionId))) {
+            AppExecutors.runOnUiIfAlive(context,
+                    () -> Extensions.showMessage(context, R.string.shortcut_action_unavailable));
+            return true;
+        }
+        int menuPosition = -1;
+        for (int position : selectionSnapshot) {
+            if (position > 0 && position < values.length) {
+                menuPosition = position;
+                break;
+            }
+        }
+        if (menuPosition < 0) return false;
+
+        Object selected = values[menuPosition];
+        final File file;
+        final ZipEntryInfo entry;
+        final String fileName;
+        if (selected instanceof File selectedFile) {
+            file = selectedFile;
+            entry = null;
+            fileName = selectedFile.getName();
+        } else if (selected instanceof ZipEntryInfo selectedEntry) {
+            file = null;
+            entry = selectedEntry;
+            fileName = selectedEntry.getName();
+        } else {
+            return false;
+        }
+
+        final int statePosition = menuPosition;
+        final Object stateItem = selected;
+        AppExecutors.io().execute(() -> {
+            try {
+                if (!selectionSnapshot.equals(selectedPositions)) return;
+                RowMenuState state = buildRowMenuState(statePosition, file, entry, fileName, stateItem);
+                if (!state.multi) return;
+                AppExecutors.runOnUiIfAlive(context, () -> {
+                    if (!isCurrentPaneAdapter()
+                            || !selectionSnapshot.equals(selectedPositions)
+                            || !state.multi
+                            || !selectedTargetPaths(selectionSnapshot)
+                                    .equals(new HashSet<>(state.targetPaths))) {
+                        return;
+                    }
+                    if (!isVisibleFileMenuAction(state, actionId)) {
+                        Extensions.showMessage(context, R.string.shortcut_action_unavailable);
+                        return;
+                    }
+                    dispatchRowMenuAction(state, actionId);
+                });
+            } catch (Exception e) {
+                boolean stale = !selectionSnapshot.equals(selectedPositions);
+                try {
+                    AppExecutors.runOnUiIfAlive(context, () -> {
+                        if (!stale) new ErrorUtil(context).showError(e);
+                    });
+                } catch (Exception ignored) {
+                }
+            }
+        });
+        return true;
+    }
+
+    private boolean isCurrentPaneAdapter() {
+        RecyclerView pane = context.getCurrentPane();
+        return pane != null && pane.getAdapter() == this;
+    }
+
+    /** Paths represented by a selection, matching buildRowMenuState's list. */
+    private Set<String> selectedTargetPaths(Set<Integer> positions) {
+        Set<String> paths = new HashSet<>();
+        if (positions == null) return paths;
+        for (int position : positions) {
+            if (position < 0 || position >= values.length) continue;
+            Object value = values[position];
+            if (value instanceof File selectedFile) paths.add(selectedFile.getPath());
+            else if (value instanceof ZipEntryInfo selectedEntry) paths.add(selectedEntry.getFullPath());
+        }
+        return paths;
+    }
+
+    private static boolean isVisibleFileMenuAction(RowMenuState state, String actionId) {
+        if (state == null || actionId == null) return false;
+        if (state.disabledIds.contains(actionId)) return false;
+        for (FileMenuOrder.MenuItem item : state.visibleMenu) {
+            if (item != null && actionId.equals(item.id())) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Builds and shows a row's long-press menu on demand. Previously this ran
+     * on a fresh thread for every bound row (menu model, URI staging, dialog
+     * inflation) whether or not the user ever long-pressed it. Press-time
+     * state (selection etc.) is also fresher than bind-time snapshots.
+     */
+    private void showRowMenu(int finalPosition, File file, ZipEntryInfo entry, String fileName, Object item) {
+        if (finalPosition <= 0 || finalPosition >= values.length) return;
+        context.clearGreen(pane1);
+        context.setSelectedPane(pane1 ? 1 : 2);
+        if (isInZip) {
+            context.setCurrentFolder(currentZipPath, Arrays.asList(values));
+        } else if (file != null)
+            context.setCurrentFolder(file.getParentFile(), getOldValues());
+
+        AppExecutors.io().execute(() -> {
+            try {
+                RowMenuState s = buildRowMenuState(finalPosition, file, entry, fileName, item);
+
+                // Long-press Copy/Move: copy or move the selection into the
+                // SAME pane — the user navigates folders there and pastes via
+                // the floating buttons. Tap keeps the classic opposite-pane flow.
+                Consumer<String> longPressAction = longPressId -> {
+                    if (isInZip || !(FileMenuOrder.COPY.equals(longPressId)
+                            || FileMenuOrder.MOVE.equals(longPressId))) return;
+                    List<Object> selection = new ArrayList<>();
+                    if (s.multi) {
+                        for (int sp : selectedPositions) {
+                            if (sp >= 0 && sp < values.length && values[sp] instanceof File) {
+                                selection.add(values[sp]);
+                            }
+                        }
+                    } else if (file != null) {
+                        selection.add(file);
+                    }
+                    if (!selection.isEmpty()) {
+                        context.startSamePanePaste(FileMenuOrder.MOVE.equals(longPressId), selection, pane1);
+                    }
+                };
+                FileMenuDialog.show(context, fileName, s.visibleMenu, isInZip, s.disabledIds,
+                        actionId -> dispatchRowMenuAction(s, actionId), longPressAction);
+            } catch (Exception e) {
+                try {
+                    new ErrorUtil(context).showError(e);
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
+
+    private void updateFolderCountOnMainScreen(int position) {
+    }
+
+    /**
+     * Returns the selected files when the selection is exactly one APK or one or
+     * more DEX files. Returns null for anything else (kept files, folders, mixed
+     * types, archive entries) so the Compare DEX item only shows for valid input.
+     */
+    private List<Object> collectDexCompareItems() {
+        if (selectedPositions.isEmpty()) return null;
+        List<Object> items = new ArrayList<>();
+        boolean hasApk = false;
+        for (int position : selectedPositions) {
+            if (position < 0 || position >= values.length) return null;
+            Object selected = values[position];
+            String rawName;
+            if (selected instanceof File selectedFile) {
+                if (selectedFile.isDirectory()) return null;
+                rawName = selectedFile.getName();
+            } else if (selected instanceof ZipEntryInfo entryInfo) {
+                if (entryInfo.isDirectory()) return null;
+                rawName = entryInfo.getName();
+            } else {
+                return null;
+            }
+            String unwrapped = BackupOpenPolicy.originalName(rawName).toLowerCase(Locale.ROOT);
+            if (selected instanceof File && unwrapped.endsWith(".apk")) {
+                hasApk = true;
+            } else if (!unwrapped.endsWith(".dex")) {
+                return null;
+            }
+            items.add(selected);
+        }
+        if (hasApk && items.size() != 1) return null;
+        return items;
+    }
+
+    private boolean isComparableEntry(Object o) {
+        if (o == null) return false;
+        if (o instanceof File f) {
+            try {
+                String n = f.getName();
+                if (n == null || n.equals("..")) return false;
+                if (f.getAbsolutePath() == null) return false;
+            } catch (Exception ignored) { return false; }
+            return true;
+        }
+        if (o instanceof ZipEntryInfo z) {
+            try {
+                String n = z.getName();
+                if (n == null || n.equals("..")) return false;
+            } catch (Exception ignored) { return false; }
+            return true;
+        }
+        return false;
+    }
+
+    private File resolveCompareFile(Object o) throws Exception {
+        if (o instanceof File f) return f;
+        if (o instanceof ZipEntryInfo z) {
+            File tmp = File.createTempFile("cmp_entry_", "_" + z.getName(), context.getCacheDir());
+            io.github.abdurazaaqmohammed.ui.common.ArchivePasswordPrompt.extractEntry(
+                    context, z.getZipFile(), z.getFullPath(), tmp);
+            return tmp;
+        }
+        return null;
+    }
+
+    private static boolean allRealFiles(List<Object> items) {
+        for (Object o : items) {
+            if (!(o instanceof File)) return false;
+        }
+        return true;
+    }
+
+    private static List<File> toFileList(List<Object> items) {
+        List<File> out = new ArrayList<>(items.size());
+        for (Object o : items) out.add((File) o);
+        return out;
+    }
+
+    private List<File> resolveCompareFileList(List<Object> items) throws Exception {
+        List<File> out = new ArrayList<>(items.size());
+        for (Object o : items) {
+            File f = resolveCompareFile(o);
+            if (f != null) out.add(f);
+        }
+        return out;
+    }
+
+    private List<Object> singleDexItemList(Object o) {
+        if (o == null) return null;
+        try {
+            String rawName;
+            if (o instanceof File f) {
+                if (f.isDirectory()) return null;
+                rawName = f.getName();
+            } else if (o instanceof ZipEntryInfo z) {
+                if (z.isDirectory()) return null;
+                rawName = z.getName();
+            } else {
+                return null;
+            }
+            String unwrapped = BackupOpenPolicy.originalName(rawName).toLowerCase(Locale.ROOT);
+            if ((o instanceof File && unwrapped.endsWith(".apk")) || unwrapped.endsWith(".dex")) {
+                List<Object> l = new ArrayList<>();
+                l.add(o);
+                return l;
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    public void handleSwipe(int position) {
+        if (position <= 0 || position >= values.length) return;
+        Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.SELECTION);
+        context.setCurrentPane(pane1 ? 1 : 2);
+        if (isMultiSelectMode) {
+            if (rangeStartPosition != null) {
+                int start = Math.min(rangeStartPosition, position);
+                int end = Math.max(rangeStartPosition, position);
+                for (int i = start; i <= end; i++) {
+                    selectedPositions.add(i);
+                }
+                updateFolderCountOnMainScreen(position);
+                rangeStartPosition = null;
+            } else {
+                selectedPositions.add(position);
+                rangeStartPosition = position;
+                updateFolderCountOnMainScreen(position);
+            }
+        } else {
+            isMultiSelectMode = true;
+            rangeStartPosition = position;
+            selectedPositions.add(position);
+            updateFolderCountOnMainScreen(position);
+            context.setMultiSelectModeUI(true);
+        }
+        notifyDataSetChanged();
+    }
+
+    public void handleMultiSelect(int position) {
+        if (position <= 0 || position >= values.length) return;
+        Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.SELECTION);
+        if (selectedPositions.contains(position)) {
+            selectedPositions.remove(position);
+            if (selectedPositions.isEmpty()) {
+                isMultiSelectMode = false;
+                rangeStartPosition = null;
+                context.setMultiSelectModeUI(false);
+                if (isInZip) {
+                    List<Object> zipEntryInfos = Arrays.asList(values);
+                    context.setCurrentFolder(currentZipPath, zipEntryInfos);
+                } else
+                    context.setCurrentFolder(pane1 ? context.pane1Folder : context.pane2Folder, (File[]) values);
+            } else
+                updateFolderCountOnMainScreen(position);
+        } else {
+            selectedPositions.add(position);
+            updateFolderCountOnMainScreen(position);
+        }
+        notifyDataSetChanged();
+    }
+
+    public List<Object> getSelectedFiles() {
+        List<Object> selectedFiles = new ArrayList<>();
+        for (Integer position : selectedPositions) {
+            selectedFiles.add(values[position]);
+        }
+        return selectedFiles;
+    }
+
+    public void clearSelection() {
+        selectedPositions.clear();
+        isMultiSelectMode = false;
+        rangeStartPosition = null;
+        context.setMultiSelectModeUI(false);
+        notifyDataSetChanged();
+    }
+
+    public void exitMultiSelectMode() {
+        clearSelection();
+        if (isInZip) {
+            context.setCurrentFolder(currentZipPath, Arrays.asList(values));
+        } else {
+            context.setCurrentFolder(pane1 ? context.pane1Folder : context.pane2Folder, (File[]) values);
+        }
+    }
+
+    public void invertSelection() {
+        Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.SELECTION);
+        isMultiSelectMode = true;
+        for (int i = (isInZip ? 0 : 1); i < values.length; i++) {
+            if (selectedPositions.contains(i)) selectedPositions.remove(i);
+            else selectedPositions.add(i);
+        }
+        notifyDataSetChanged();
+    }
+
+    public void selectSameType() {
+        if (selectedPositions.isEmpty() || values.length == 0) return;
+        Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.SELECTION);
+        Object ref = values[selectedPositions.iterator().next()];
+        boolean refIsFolder = isInZip ? ((ZipEntryInfo) ref).isDirectory() : ((File) ref).isDirectory();
+        String refName = ref instanceof File ? ((File) ref).getName() : ((ZipEntryInfo) ref).getName();
+        String refExt = FilenameUtils.getExtension(refName).toLowerCase(Locale.ROOT);
+
+        isMultiSelectMode = true;
+        selectedPositions.clear();
+        for (int i = (isInZip ? 0 : 1); i < values.length; i++) {
+            Object o = values[i];
+            boolean isFolder = isInZip ? ((ZipEntryInfo) o).isDirectory() : ((File) o).isDirectory();
+            if (refIsFolder) {
+                if (isFolder) selectedPositions.add(i);
+            } else if (!isFolder) {
+                String n = o instanceof File ? ((File) o).getName() : ((ZipEntryInfo) o).getName();
+                if (FilenameUtils.getExtension(n).toLowerCase(Locale.ROOT).equals(refExt))
+                    selectedPositions.add(i);
+            }
+        }
+        notifyDataSetChanged();
+    }
+
+    public void selectAll() {
+        Haptics.perform(context.getWindow().getDecorView(), Haptics.Event.SELECTION);
+        isMultiSelectMode = true;
+        for (int i = (isInZip ? 0 : 1); i < values.length; i++) selectedPositions.add(i);
+        notifyDataSetChanged();
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView);
+        iconLoader.cancel();
+    }
+}

@@ -1,0 +1,675 @@
+package io.github.abdurazaaqmohammed.ui.main;
+
+
+import io.github.abdurazaaqmohammed.util.misc.ErrorUtil;
+import io.github.abdurazaaqmohammed.feature.apk.SignWrapper;
+import io.github.abdurazaaqmohammed.data.prefs.UiPrefs;
+
+import io.github.abdurazaaqmohammed.util.io.FileUtils;
+import io.github.abdurazaaqmohammed.util.hash.PasswordEncryptor;
+import io.github.abdurazaaqmohammed.util.io.ProgressManager;
+
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.text.TextUtils;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
+import android.widget.CompoundButton;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import io.github.codehasan.colorpicker.extensions.Extensions;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import androidx.preference.PreferenceManager;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.reandroid.archive.ArchiveFile;
+import com.reandroid.archive.InputSource;
+
+import io.github.abdurazaaqmohammed.ui.editor.FilePickerDialog;
+
+import net.lingala.zip4j.ZipFile;
+
+import java.io.File;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Executor;
+
+import io.github.abdurazaaqmohammed.ui.main.MainActivity;
+import io.github.abdurazaaqmohammed.MPManager.R;
+import mt.signature.generate.KeyStoreMakerDialog;
+import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
+
+public class SignatureKeyDialog {
+
+    public static void show(AppCompatActivity activity) {
+        show(activity, null, false);
+    }
+    public static void show(AppCompatActivity activity, File file, boolean isSplitApk) {
+        File keysDir = UiPrefs.keysDir(activity);
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
+        String PREF_SIGNATURE_PATHS = "signature_key_paths";
+
+        List<String> signaturePaths = new ArrayList<>(getSavedPaths(prefs, PREF_SIGNATURE_PATHS));
+        Collections.sort(signaturePaths);
+        LayoutInflater inflater = LayoutInflater.from(activity);
+        View view = inflater.inflate(R.layout.dialog_signature_key, null, false);
+
+        TextView signedBy = view.findViewById(R.id.signerInput);
+        signedBy.setText(prefs.getString("signedBy", "Android Gradle 8.0.2"));
+
+        TextView passwordEt = view.findViewById(R.id.et_password);
+        CompoundButton cbSavePassword = view.findViewById(R.id.cb_save_password);
+        boolean savePassword = prefs.getBoolean("save_password", false);
+        cbSavePassword.setChecked(savePassword);
+        final boolean[] userEditedPass = {false};
+        passwordEt.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { userEditedPass[0] = true; }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+
+        AutoCompleteTextView actv = view.findViewById(R.id.actv_signature_key);
+        MaterialButton btnPick = view.findViewById(R.id.btn_pick_file);
+        MaterialButton btnResetKey = view.findViewById(R.id.btn_reset_key);
+
+        CompoundButton view1 = view.findViewById(R.id.v1);
+        CompoundButton view2 = view.findViewById(R.id.v2);
+        CompoundButton view3 = view.findViewById(R.id.v3);
+        CompoundButton view4 = view.findViewById(R.id.v4);
+        view1.setChecked(prefs.getBoolean("v1", true));
+        view2.setChecked(prefs.getBoolean("v2", true));
+        view3.setChecked(prefs.getBoolean("v3", true));
+        view4.setChecked(prefs.getBoolean("v4", false));
+
+        View col1 = view.findViewById(R.id.col_v1);
+        View col2 = view.findViewById(R.id.col_v2);
+        View col3 = view.findViewById(R.id.col_v3);
+        View col4 = view.findViewById(R.id.col_v4);
+        if (col1 != null) col1.setOnClickListener(v -> view1.toggle());
+        if (col2 != null) col2.setOnClickListener(v -> view2.toggle());
+        if (col3 != null) col3.setOnClickListener(v -> view3.toggle());
+        if (col4 != null) col4.setOnClickListener(v -> view4.toggle());
+
+        CompoundButton cbZipalign = view.findViewById(R.id.cb_zipalign);
+        cbZipalign.setChecked(prefs.getBoolean("zipalign", true));
+
+        CompoundButton cbBiometric = view.findViewById(R.id.cb_biometric);
+        boolean hasBiometrics = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P;
+        cbBiometric.setVisibility(hasBiometrics ? View.VISIBLE : View.GONE);
+        cbBiometric.setChecked(prefs.getBoolean("useBiometrics", false));
+
+        View colSavePass = view.findViewById(R.id.col_remember_password);
+        if (colSavePass != null) colSavePass.setOnClickListener(v -> cbSavePassword.toggle());
+
+        View bioContainer = view.findViewById(R.id.biometric_container);
+        View authDivider = view.findViewById(R.id.auth_divider);
+        if (bioContainer != null) {
+            bioContainer.setVisibility(hasBiometrics ? View.VISIBLE : View.GONE);
+            bioContainer.setOnClickListener(v -> cbBiometric.toggle());
+        }
+        if (authDivider != null) {
+            authDivider.setVisibility(hasBiometrics ? View.VISIBLE : View.GONE);
+        }
+
+        ArrayAdapter<String> ddAdapter = new ArrayAdapter<>(activity, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(signaturePaths));
+
+        String savedKeyPath = prefs.getString("keyPath", null);
+        if (!TextUtils.isEmpty(savedKeyPath)) {
+            actv.setText(savedKeyPath, false);
+        }
+        actv.setAdapter(ddAdapter);
+
+        final String[] pickedPath = new String[1];
+        final String[] debugKeyPathHolder = new String[1];
+        pickedPath[0] = !TextUtils.isEmpty(savedKeyPath) ? savedKeyPath : null;
+
+        final boolean[] userPickedKey = {false};
+        actv.setOnItemClickListener((p, v, pos, id) -> userPickedKey[0] = true);
+
+        btnResetKey.setOnClickListener(v -> {
+            userPickedKey[0] = true;
+            userEditedPass[0] = true;
+            prefs.edit().remove("keyPath").remove("keyPass").remove("useBiometrics").putBoolean("save_password", false).apply();
+            pickedPath[0] = debugKeyPathHolder[0];
+            if (debugKeyPathHolder[0] != null) actv.setText(debugKeyPathHolder[0], false);
+            else actv.setText("", false);
+            passwordEt.setText("");
+            cbSavePassword.setChecked(false);
+            cbBiometric.setChecked(false);
+            Extensions.showMessage(activity, R.string.signature_key_reset);
+        });
+
+        loadSigningDetailsAsync(activity, keysDir, prefs, PREF_SIGNATURE_PATHS, savePassword,
+                (loadedPaths, debugKeyPath, savedPass) -> {
+                    debugKeyPathHolder[0] = debugKeyPath;
+                    if (pickedPath[0] == null) pickedPath[0] = debugKeyPath;
+                    signaturePaths.clear();
+                    signaturePaths.addAll(loadedPaths);
+                    ddAdapter.clear();
+                    ddAdapter.addAll(loadedPaths);
+                    ddAdapter.notifyDataSetChanged();
+                    if (!userPickedKey[0] && !TextUtils.isEmpty(savedKeyPath) && loadedPaths.contains(savedKeyPath)) {
+                        actv.setText(savedKeyPath, false);
+                    }
+                    if (!userEditedPass[0] && !TextUtils.isEmpty(savedPass)) {
+                        passwordEt.setText(savedPass);
+                    }
+                });
+
+        List<String> finalSignaturePaths = signaturePaths;
+        btnPick.setOnClickListener(v -> {
+            FilePickerDialog.Properties properties = new FilePickerDialog.Properties();
+            properties.selection_mode = FilePickerDialog.SINGLE_MODE;
+            properties.selection_type = FilePickerDialog.FILE_SELECT;
+            properties.root = new File(keysDir.getPath());
+            properties.offset = new File(keysDir.getPath());
+            properties.preferenceKey = "signature";
+
+            properties.extensions = new String[]{"jks", "bks", "keystore", "p12", "pfx", "pk8", "pem"};
+
+            FilePickerDialog fpd = new FilePickerDialog(activity, properties);
+            fpd.setDialogSelectionListener(files -> {
+                if (files == null || files.length == 0 || files[0] == null) return;
+
+                String path = files[0];
+                pickedPath[0] = path;
+                actv.setText(path, false);
+
+                if (!finalSignaturePaths.contains(path)) {
+                    finalSignaturePaths.add(path);
+                    Collections.sort(finalSignaturePaths);
+
+                    ddAdapter.clear();
+                    ddAdapter.addAll(finalSignaturePaths);
+                    ddAdapter.notifyDataSetChanged();
+                }
+
+                prefs.edit()
+                                .putStringSet(PREF_SIGNATURE_PATHS, new HashSet<>(finalSignaturePaths))
+                                .putString("keyPath", path).apply();
+
+                Extensions.showMessage(activity, R.string.signature_file_set);
+                boolean usePass = !path.endsWith(".pk8") && !path.endsWith(".pem");
+                cbBiometric.setEnabled(usePass);
+                passwordEt.setEnabled(usePass);
+            });
+            fpd.show();
+        });
+
+        ScrollView scrollView = new ScrollView(activity);
+        scrollView.setFillViewport(true);
+        // Full width: a plain addView() would let the content wrap, and the
+        // dialog's first UNSPECIFIED-width measure pass then collapses weighted
+        // rows to zero width (text renders one character per line in Russian).
+        scrollView.addView(view, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog ad = new MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.signature_key)
+                .setView(scrollView)
+                .setPositiveButton(android.R.string.ok, (d, which) -> {
+                    String selectedPath = actv.getText() != null ? actv.getText().toString() : null;
+                    String password = passwordEt.getText() != null ? passwordEt.getText().toString() : null;
+                    boolean biometricChecked = cbBiometric.isChecked();
+                    boolean wasUsingBiometrics = prefs.getBoolean("useBiometrics", false);
+                    boolean useBiometrics;
+
+                    if (TextUtils.isEmpty(selectedPath)) selectedPath = pickedPath[0];
+
+                    if (TextUtils.isEmpty(selectedPath)) {
+                        Extensions.showMessage(activity, R.string.no_signature_selected);
+                        return;
+                    }
+                    if (!new File(selectedPath).exists()) {
+                        Extensions.showMessage(activity, R.string.invalid_file_path);
+                        return;
+                    }
+                    String resolvedPassword = !TextUtils.isEmpty(password) || !selectedPath.endsWith("debug.keystore")
+                        ? password : "android";
+
+                    boolean savePass = cbSavePassword.isChecked();
+                    prefs.edit().putBoolean("save_password", savePass).apply();
+
+                    if (!selectedPath.endsWith(".pk8") && !selectedPath.endsWith(".pem")) {
+                        if (!selectedPath.endsWith("debug.keystore") && !TextUtils.isEmpty(resolvedPassword)) {
+                            if (!verifyKeystorePassword(new File(selectedPath), resolvedPassword)) {
+                                Extensions.showMessage(activity, activity.getString(R.string.sig_invalid_password));
+                                return;
+                            }
+                        }
+                        if (biometricChecked) {
+                            if (!TextUtils.isEmpty(resolvedPassword)) {
+                                prefs.edit().putString("keyPass", PasswordEncryptor.encryptString(resolvedPassword)).apply();
+                                prefs.edit().putBoolean("useBiometrics", true).apply();
+                                useBiometrics = true;
+                            } else if (wasUsingBiometrics) {
+                                useBiometrics = true;
+                            } else {
+                                Extensions.showMessage(activity, activity.getString(R.string.sig_enter_password_first));
+                                return;
+                            }
+                        } else {
+                            if (wasUsingBiometrics) {
+                                prefs.edit().putBoolean("useBiometrics", false).apply();
+                            }
+                            if (savePass && !TextUtils.isEmpty(resolvedPassword)) {
+                                prefs.edit().putString("keyPass", PasswordEncryptor.encryptString(resolvedPassword)).apply();
+                            } else if (!savePass) {
+                                prefs.edit().remove("keyPass").apply();
+                            }
+                            if (TextUtils.isEmpty(resolvedPassword)) {
+                                Extensions.showMessage(activity, activity.getString(R.string.sig_no_password));
+                                return;
+                            }
+                            useBiometrics = false;
+                        }
+                    } else {
+                        useBiometrics = false;
+                    }
+
+                    boolean v1 = view1.isChecked();
+                    boolean v2 = view2.isChecked();
+                    boolean v3 = view3.isChecked();
+                    boolean v4 = view4.isChecked();
+                    boolean zipalign = cbZipalign.isChecked();
+                    String signedByS = signedBy.getText().toString();
+                    prefs.edit().putString("keyPath", selectedPath).putBoolean("v1", v1).putBoolean("v2", v2).putBoolean("v3", v3).putBoolean("v4", v4).putBoolean("zipalign", zipalign).putString("signedBy", signedByS).apply();
+
+                    if(file != null) {
+                        ProgressManager pm = new ProgressManager(activity, true).show();
+                        if(useBiometrics && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            Executor executor = ContextCompat.getMainExecutor(activity);
+                            BiometricPrompt biometricPrompt = new BiometricPrompt(activity, executor, new BiometricPrompt.AuthenticationCallback() {
+                                @Override
+                                public void onAuthenticationError(int errorCode,
+                                                                  @NonNull CharSequence errString) {
+                                    super.onAuthenticationError(errorCode, errString);
+                                    pm.dismiss();
+                                    Extensions.showMessage(activity, activity.getString(R.string.sig_auth_error, errString));
+                                }
+
+                                @Override
+                                public void onAuthenticationSucceeded(
+                                        @NonNull BiometricPrompt.AuthenticationResult result) {
+                                    super.onAuthenticationSucceeded(result);
+                                    Extensions.showMessage(activity, activity.getString(R.string.sig_auth_ok));
+                                    AppExecutors.io().execute(() -> {
+                                        try {
+                                            String storedPass = PasswordEncryptor.decryptString(prefs.getString("keyPass", "android"));
+                                            SignWrapper signWrapper = new SignWrapper(new File(prefs.getString("keyPath", FileUtils.getDebugKeystore(activity).getPath())),
+                                                    storedPass, v1, v2, v3, v4, signedByS, zipalign);
+                                            File cacheDir = new File(activity.getCacheDir(), UUID.randomUUID().toString());
+                                            String sigFileName = file.getName();
+                                            File file2 = new File(file.getParentFile(), sigFileName.replaceFirst("(?i)\\.(xapk|aspk|apk[sm]|apk)$", "_signed.$1"));
+                                            if (isSplitApk) try (ArchiveFile archiveFile = new ArchiveFile(file)) {
+                                                for (InputSource inputSource : archiveFile.getInputSources(archiveEntry -> archiveEntry.getName().endsWith(".apk"))) {
+                                                    pm.setText(activity.getString(R.string.signing_, inputSource.getAlias()));
+                                                    File inputApk = inputSource.toFile(cacheDir);
+                                                    try(InputStream is = inputSource.openStream()) { FileUtils.copyFile(is, inputApk); }
+                                                    signWrapper.signApk(inputApk, new File(cacheDir, inputSource.getName().replace(".apk", "_signed.apk")));
+                                                }
+                                                for (File file1 : cacheDir.listFiles()) {
+                                                    if (file1.getName().endsWith("_signed.apk")) {
+                                                        File dest = new File(file1.getPath().replace("_signed.apk", ".apk"));
+                                                        if (dest.exists()) dest.delete();
+                                                        file1.renameTo(dest);
+                                                    } else file1.delete();
+                                                }
+                                                File signedSplitApk = FileUtils.getUnusedFile(file2);
+                                                try (ZipFile zf = new ZipFile(signedSplitApk)) {
+                                                    zf.addFiles(Arrays.asList(cacheDir.listFiles()));
+                                                }
+                                            } else signWrapper.signApk(file, FileUtils.getUnusedFile(file2));
+                                            pm.dismiss();
+                                            AppExecutors.runOnUiIfAlive(activity, () -> {
+                                                Extensions.showMessage(activity, activity.getString(R.string.signed, sigFileName));
+                                                if (activity instanceof MainActivity) ((MainActivity) activity).reloadCurrentFolder();
+                                            });
+                                        } catch (Exception e) {
+                                            pm.dismiss();
+                                            new ErrorUtil(activity).showError(e);
+                                        }
+                                    });  }
+
+                                @Override
+                                public void onAuthenticationFailed() {
+                                    super.onAuthenticationFailed();
+                                    Extensions.showMessage(activity, activity.getString(R.string.sig_auth_failed));
+                                }
+                            });
+                            BiometricPrompt.PromptInfo.Builder auth = new BiometricPrompt.PromptInfo.Builder()
+                                    .setTitle(activity.getString(R.string.auth_sign))
+                                    .setSubtitle(activity.getString(R.string.auth_sign_msg));
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                auth.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                            } else auth.setDeviceCredentialAllowed(true);
+                            biometricPrompt.authenticate(auth.build());
+                        } else AppExecutors.io().execute(() -> {
+                            try {
+                                SignWrapper signWrapper = new SignWrapper(new File(prefs.getString("keyPath", FileUtils.getDebugKeystore(activity).getPath())),
+                                        resolvedPassword, v1, v2, v3, v4, signedByS, zipalign);
+                                File cacheDir = new File(activity.getCacheDir(), UUID.randomUUID().toString());
+                                String sigFileName = file.getName();
+                                File file2 = new File(file.getParentFile(), sigFileName.replaceFirst("(?i)\\.(xapk|aspk|apk[sm]|apk)$", "_signed.$1"));
+                                if (isSplitApk) try (ArchiveFile archiveFile = new ArchiveFile(file)) {
+                                    for (InputSource inputSource : archiveFile.getInputSources(archiveEntry -> archiveEntry.getName().endsWith(".apk"))) {
+                                        pm.setText(activity.getString(R.string.signing_, inputSource.getAlias()));
+                                        File inputApk = inputSource.toFile(cacheDir);
+                                        try(InputStream is = inputSource.openStream()) { FileUtils.copyFile(is, inputApk); }
+                                        signWrapper.signApk(inputApk, new File(cacheDir, inputSource.getName().replace(".apk", "_signed.apk")));
+                                    }
+                                    for (File file1 : cacheDir.listFiles()) {
+                                        if (file1.getName().endsWith("_signed.apk")) {
+                                            File dest = new File(file1.getPath().replace("_signed.apk", ".apk"));
+                                            if (dest.exists()) dest.delete();
+                                            file1.renameTo(dest);
+                                        } else file1.delete();
+                                    }
+                                    File signedSplitApk = FileUtils.getUnusedFile(file2);
+                                    try (ZipFile zf = new ZipFile(signedSplitApk)) {
+                                        zf.addFiles(Arrays.asList(cacheDir.listFiles()));
+                                    }
+                                } else signWrapper.signApk(file, FileUtils.getUnusedFile(file2));
+                                pm.dismiss();
+                                AppExecutors.runOnUiIfAlive(activity, () -> {
+                                    Extensions.showMessage(activity, activity.getString(R.string.signed, sigFileName));
+                                    if (activity instanceof MainActivity) ((MainActivity) activity).reloadCurrentFolder();
+                                });
+                            } catch (Exception e) {
+                                pm.dismiss();
+                                new ErrorUtil(activity).showError(e);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.new_key, null) // Note: Need to set it after otherwise the dialog auto close
+                .show();
+        ad.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            KeyStoreMakerDialog ksmd = KeyStoreMakerDialog.newInstance();
+            ksmd.setOnKeyGeneratedListener(new KeyStoreMakerDialog.OnKeyGeneratedListener() {
+                @Override
+                public void onKeyGenerated(KeyStoreMakerDialog.KeyParam keyParam) {
+                    String path = null;
+                    long newest = -1L;
+                    String[] candidates = {
+                            keyParam.generateBks ? keyParam.bksPath : null,
+                            keyParam.generateJks ? keyParam.jksPath : null,
+                            keyParam.generatePk8 ? keyParam.keyPath : null
+                    };
+                    for (String c : candidates) {
+                        if (c == null) continue;
+                        File f = new File(c);
+                        if (f.exists() && f.lastModified() >= newest) {
+                            newest = f.lastModified();
+                            path = c;
+                        }
+                    }
+                    if (path == null) return;
+                    actv.setText(path);
+                    prefs.edit().putString("keyPath", path).apply();
+                    Extensions.showMessage(activity, activity.getString(R.string.sig_keys_generated, path));
+                }
+
+                @Override
+                public void onError(String error) {
+                    new ErrorUtil(activity).showError(new Throwable(error));
+                }
+            });
+            ksmd.show(activity.getSupportFragmentManager(), "KeyStoreMakerDialog");
+        });
+    }
+
+    /**
+     * Wires the signature fields embedded in a settings screen (see
+     * view_signature_fields.xml, included by the Signing settings card) so
+     * every change is persisted immediately — unlike {@link #show}, which
+     * only saves on the dialog's OK button.
+     */
+    public static void bindLive(AppCompatActivity activity, View view) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
+
+        CompoundButton view1 = view.findViewById(R.id.v1);
+        CompoundButton view2 = view.findViewById(R.id.v2);
+        CompoundButton view3 = view.findViewById(R.id.v3);
+        CompoundButton view4 = view.findViewById(R.id.v4);
+        view1.setChecked(prefs.getBoolean("v1", true));
+        view2.setChecked(prefs.getBoolean("v2", true));
+        view3.setChecked(prefs.getBoolean("v3", true));
+        view4.setChecked(prefs.getBoolean("v4", false));
+        view1.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("v1", c).apply());
+        view2.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("v2", c).apply());
+        view3.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("v3", c).apply());
+        view4.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("v4", c).apply());
+
+        View col1 = view.findViewById(R.id.col_v1);
+        View col2 = view.findViewById(R.id.col_v2);
+        View col3 = view.findViewById(R.id.col_v3);
+        View col4 = view.findViewById(R.id.col_v4);
+        if (col1 != null) col1.setOnClickListener(v -> view1.toggle());
+        if (col2 != null) col2.setOnClickListener(v -> view2.toggle());
+        if (col3 != null) col3.setOnClickListener(v -> view3.toggle());
+        if (col4 != null) col4.setOnClickListener(v -> view4.toggle());
+
+        CompoundButton cbZipalign = view.findViewById(R.id.cb_zipalign);
+        cbZipalign.setChecked(prefs.getBoolean("zipalign", true));
+        cbZipalign.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("zipalign", c).apply());
+
+        TextView passwordEt = view.findViewById(R.id.et_password);
+        CompoundButton cbSavePassword = view.findViewById(R.id.cb_save_password);
+        boolean savePassword = prefs.getBoolean("save_password", false);
+        cbSavePassword.setChecked(savePassword);
+        final boolean[] userEditedPass = {false};
+        cbSavePassword.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean("save_password", checked).apply();
+            String pass = passwordEt.getText() != null ? passwordEt.getText().toString() : "";
+            if (checked && !TextUtils.isEmpty(pass)) {
+                final String p = pass;
+                AppExecutors.io().execute(() ->
+                        prefs.edit().putString("keyPass", PasswordEncryptor.encryptString(p)).apply());
+            } else prefs.edit().remove("keyPass").apply();
+        });
+        passwordEt.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { userEditedPass[0] = true; }
+            @Override public void afterTextChanged(Editable s) {
+                String pass = s == null ? "" : s.toString();
+                if (prefs.getBoolean("save_password", false) && !TextUtils.isEmpty(pass)) {
+                    final String p = pass;
+                    AppExecutors.io().execute(() ->
+                            prefs.edit().putString("keyPass", PasswordEncryptor.encryptString(p)).apply());
+                } else prefs.edit().remove("keyPass").apply();
+            }
+        });
+
+        View colSavePass = view.findViewById(R.id.col_remember_password);
+        if (colSavePass != null) colSavePass.setOnClickListener(v -> cbSavePassword.toggle());
+
+        CompoundButton cbBiometric = view.findViewById(R.id.cb_biometric);
+        boolean hasBiometrics = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P;
+        cbBiometric.setVisibility(hasBiometrics ? View.VISIBLE : View.GONE);
+        cbBiometric.setChecked(prefs.getBoolean("useBiometrics", false));
+        cbBiometric.setOnCheckedChangeListener((b, c) -> prefs.edit().putBoolean("useBiometrics", c).apply());
+
+        View bioContainer = view.findViewById(R.id.biometric_container);
+        View authDivider = view.findViewById(R.id.auth_divider);
+        if (bioContainer != null) {
+            bioContainer.setVisibility(hasBiometrics ? View.VISIBLE : View.GONE);
+            bioContainer.setOnClickListener(v -> cbBiometric.toggle());
+        }
+        if (authDivider != null) {
+            authDivider.setVisibility(hasBiometrics ? View.VISIBLE : View.GONE);
+        }
+
+        File keysDir = UiPrefs.keysDir(activity);
+        String PREF_SIGNATURE_PATHS = "signature_key_paths";
+        List<String> finalPaths = new ArrayList<>(getSavedPaths(prefs, PREF_SIGNATURE_PATHS));
+        Collections.sort(finalPaths);
+
+        AutoCompleteTextView actv = view.findViewById(R.id.actv_signature_key);
+        ArrayAdapter<String> ddAdapter = new ArrayAdapter<>(activity, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(finalPaths));
+        String savedKeyPath = prefs.getString("keyPath", null);
+        if (!TextUtils.isEmpty(savedKeyPath)) {
+            actv.setText(savedKeyPath, false);
+        }
+        actv.setAdapter(ddAdapter);
+        actv.setOnItemClickListener((p, v, position, id) ->
+                prefs.edit().putString("keyPath", finalPaths.get(position)).apply());
+
+        loadSigningDetailsAsync(activity, keysDir, prefs, PREF_SIGNATURE_PATHS, savePassword,
+                (loadedPaths, debugKeyPath, savedPass) -> {
+                    finalPaths.clear();
+                    finalPaths.addAll(loadedPaths);
+                    ddAdapter.clear();
+                    ddAdapter.addAll(loadedPaths);
+                    ddAdapter.notifyDataSetChanged();
+                    String curSaved = prefs.getString("keyPath", null);
+                    if (!TextUtils.isEmpty(curSaved) && loadedPaths.contains(curSaved)) {
+                        actv.setText(curSaved, false);
+                    }
+                    if (!userEditedPass[0] && !TextUtils.isEmpty(savedPass)) {
+                        boolean prevEdited = userEditedPass[0];
+                        passwordEt.setText(savedPass);
+                        userEditedPass[0] = prevEdited;
+                    }
+                });
+
+        MaterialButton btnPick = view.findViewById(R.id.btn_pick_file);
+        btnPick.setOnClickListener(v -> {
+            FilePickerDialog.Properties properties = new FilePickerDialog.Properties();
+            properties.selection_mode = FilePickerDialog.SINGLE_MODE;
+            properties.selection_type = FilePickerDialog.FILE_SELECT;
+            properties.root = new File(keysDir.getPath());
+            properties.offset = new File(keysDir.getPath());
+            properties.preferenceKey = "signature";
+            properties.extensions = new String[]{"jks", "bks", "keystore", "p12", "pfx", "pk8", "pem"};
+
+            FilePickerDialog fpd = new FilePickerDialog(activity, properties);
+            fpd.setDialogSelectionListener(files -> {
+                if (files == null || files.length == 0 || files[0] == null) return;
+                String path = files[0];
+                actv.setText(path, false);
+                prefs.edit()
+                        .putStringSet(PREF_SIGNATURE_PATHS, new HashSet<>(finalPaths))
+                        .putString("keyPath", path).apply();
+                if (!finalPaths.contains(path)) {
+                    finalPaths.add(path);
+                    Collections.sort(finalPaths);
+                    ddAdapter.clear();
+                    ddAdapter.addAll(finalPaths);
+                    ddAdapter.notifyDataSetChanged();
+                }
+                Extensions.showMessage(activity, R.string.signature_file_set);
+            });
+            fpd.show();
+        });
+
+        view.findViewById(R.id.btn_reset_key).setOnClickListener(v -> {
+            prefs.edit().remove("keyPath").remove("keyPass").remove("useBiometrics").putBoolean("save_password", false).apply();
+            actv.setText("", false);
+            passwordEt.setText("");
+            cbSavePassword.setChecked(false);
+            cbBiometric.setChecked(false);
+            Extensions.showMessage(activity, R.string.signature_key_reset);
+        });
+
+        TextView signedBy = view.findViewById(R.id.signerInput);
+        signedBy.setText(prefs.getString("signedBy", "Android Gradle 8.0.2"));
+        signedBy.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {
+                prefs.edit().putString("signedBy", s == null ? "" : s.toString()).apply();
+            }
+        });
+    }
+
+    private interface SigningDetailsCallback {
+        void onLoaded(List<String> paths, String debugKeyPath, String savedPassword);
+    }
+
+    private static void loadSigningDetailsAsync(AppCompatActivity activity, File keysDir,
+                                                SharedPreferences prefs, String pathsPrefKey,
+                                                boolean loadSavedPassword,
+                                                SigningDetailsCallback callback) {
+        final android.content.Context app = activity.getApplicationContext();
+        AppExecutors.io().execute(() -> {
+            List<String> paths = new ArrayList<>();
+            paths.addAll(getKeystoreFiles(keysDir));
+            paths.addAll(getSavedPaths(prefs, pathsPrefKey));
+            String debugKeyPath = null;
+            try {
+                debugKeyPath = FileUtils.getDebugKeystore(app).getPath();
+                if (!paths.contains(debugKeyPath)) paths.add(debugKeyPath);
+            } catch (Exception ignored) {
+            }
+            paths = new ArrayList<>(dedupe(paths));
+            Collections.sort(paths);
+            String savedPass = "";
+            if (loadSavedPassword) {
+                try {
+                    savedPass = PasswordEncryptor.decryptString(prefs.getString("keyPass", ""));
+                } catch (Exception ignored) {
+                }
+            }
+            final List<String> finalPaths = paths;
+            final String finalDebug = debugKeyPath;
+            final String finalPass = savedPass;
+            AppExecutors.runOnUiIfAlive(activity, () -> callback.onLoaded(finalPaths, finalDebug, finalPass));
+        });
+    }
+
+    private static List<String> getKeystoreFiles(File dir) {
+        List<String> out = new ArrayList<>();
+        if (dir == null || !dir.exists() || !dir.isDirectory()) return out;
+
+        File[] files = dir.listFiles();
+        if (files == null) return out;
+
+        List<String> exts = Arrays.asList("jks", "bks", "keystore", "p12", "pfx", "pk8", "pem");
+        for (File f : files) {
+            if (f == null || !f.isFile()) continue;
+            String name = f.getName().toLowerCase();
+            int dot = name.lastIndexOf('.');
+            if (dot < 0) continue;
+            String ext = name.substring(dot + 1);
+            if (exts.contains(ext)) out.add(f.getAbsolutePath());
+        }
+        return out;
+    }
+
+    private static List<String> getSavedPaths(SharedPreferences prefs, String key) {
+        Set<String> set = prefs.getStringSet(key, null);
+        if (set == null) return new ArrayList<>();
+        return new ArrayList<>(set);
+    }
+
+    private static Set<String> dedupe(List<String> list) {
+        Set<String> s = new HashSet<>();
+        if (list == null) return s;
+        for (String x : list) if (x != null) s.add(x);
+        return s;
+    }
+
+    private static boolean verifyKeystorePassword(File keyFile, String password) {
+        return mt.signature.generate.BouncyCastleKeystoreGenerator.verifyKeystorePassword(keyFile, password);
+    }
+}

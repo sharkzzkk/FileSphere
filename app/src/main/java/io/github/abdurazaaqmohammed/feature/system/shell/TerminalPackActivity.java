@@ -1,0 +1,1107 @@
+package io.github.abdurazaaqmohammed.feature.system.shell;
+
+import android.Manifest;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.IBinder;
+import android.text.Editable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.LineHeightSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.text.TextWatcher;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.view.inputmethod.InputMethodManager;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+
+import io.github.abdurazaaqmohammed.MPManager.R;
+import io.github.abdurazaaqmohammed.ui.common.base.BaseActivity;
+
+/** A non-root Debian terminal backed by one persistent PRoot shell process. */
+public final class TerminalPackActivity extends BaseActivity implements TerminalActionLockService.Listener {
+    public static final String EXTRA_TERMINAL_PACK = "terminal_pack_mode";
+    public static final String EXTRA_INITIAL_COMMAND = "terminal_initial_command";
+    private static final int REQUEST_NOTIFICATIONS = 7463;
+    private static final String PREFS = "terminal_pack_session";
+    private static final String PREF_BATTERY_PROMPT = "battery_optimization_prompt_shown";
+    private static final String PREF_ACKNOWLEDGED = "debian_environment_warning_acknowledged";
+
+    private TextInputEditText commandEdit;
+    private TextView outputView;
+    private TextView statusView;
+    private TextView promptView;
+    private androidx.core.widget.NestedScrollView outputScroll;
+    private MaterialButton runButton;
+    private MaterialButton lockButton;
+    private MaterialButton restartButton;
+    private TerminalActionLockService service;
+    private ActivityResultLauncher<Intent> aiLauncher;
+    private boolean bound;
+    private boolean shellReady;
+    private boolean commandRunning;
+    private boolean actionLocked;
+    private boolean sessionEnded;
+    private boolean ctrlSticky;
+    private boolean altSticky;
+    private int historyIndex = -1;
+    private String historyDraft = "";
+    private final java.util.ArrayList<String> history = new java.util.ArrayList<>();
+    private final TerminalScreen screen = new TerminalScreen();
+    private final android.os.Handler renderHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable renderRunnable = this::renderTerminal;
+    private boolean renderScheduled;
+    private boolean forceScrollToBottom = true;
+    private boolean followOutput = true;
+    private boolean keyboardAutoShown;
+    private String initialCommand;
+
+    private final ServiceConnection connection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder binder) {
+            TerminalActionLockService.LocalBinder local = (TerminalActionLockService.LocalBinder) binder;
+            service = local.getService();
+            bound = true;
+            service.setListener(TerminalPackActivity.this);
+            shellReady = service.isShellReady();
+            updateColumns();
+            updateControls();
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            service = null;
+            bound = false;
+            shellReady = false;
+            commandRunning = false;
+            updateControls();
+        }
+    };
+
+    private final TextWatcher modifierWatcher = new TextWatcher() {
+        private int changeStart;
+        private int removed;
+        private int inserted;
+        private boolean applying;
+
+        @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            changeStart = start;
+            removed = count;
+            inserted = after;
+        }
+        @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+        @Override public void afterTextChanged(Editable editable) {
+            if (applying || (!ctrlSticky && !altSticky) || inserted - removed != 1
+                    || changeStart < 0 || changeStart + inserted > editable.length()) return;
+            changeStart += inserted - 1;
+            char original = editable.charAt(changeStart);
+            char transformed = ctrlSticky && Character.isLetter(original)
+                    ? (char) (Character.toUpperCase(original) & 0x1f) : original;
+            if (altSticky) {
+                applying = true;
+                editable.insert(changeStart, "\u001b");
+                applying = false;
+                changeStart++;
+            }
+            if (transformed != original) {
+                applying = true;
+                editable.replace(changeStart, changeStart + 1, String.valueOf(transformed));
+                applying = false;
+            }
+            if (commandRunning && transformed == 3) {
+                applying = true;
+                editable.delete(changeStart, Math.min(changeStart + 1, editable.length()));
+                applying = false;
+                sendTerminalInput("\u0003");
+            }
+            ctrlSticky = false;
+            altSticky = false;
+            refreshModifierLabels();
+        }
+    };
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        aiLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            if (result.getData() != null) {
+                String transcript = result.getData().getStringExtra(io.github.abdurazaaqmohammed.feature.ai.AiAssistantActivity.EXTRA_RESULT);
+                if (transcript != null && !transcript.isEmpty()) {
+                    String bounded = transcript.substring(Math.max(0, transcript.length() - 16000));
+                    if (service != null) service.reportHostOutput(bounded);
+                    else onOutput(bounded + "\n");
+                }
+            }
+        });
+        setContentView(R.layout.activity_terminal_pack);
+        setTitle(R.string.terminal_pack_title);
+        showBanner();
+        Window window = getWindow();
+        window.setStatusBarColor(0xFF000000);
+        window.setNavigationBarColor(0xFF000000);
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(false);
+        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(false);
+
+        commandEdit = findViewById(R.id.terminal_pack_command);
+        initialCommand = getIntent().getStringExtra(EXTRA_INITIAL_COMMAND);
+        outputView = findViewById(R.id.terminal_pack_output);
+        promptView = findViewById(R.id.terminal_pack_prompt);
+        statusView = findViewById(R.id.terminal_pack_status);
+        outputView.setTextColor(Color.WHITE);
+        outputView.setTypeface(Typeface.MONOSPACE);
+        outputView.setHorizontallyScrolling(true);
+        outputView.setIncludeFontPadding(true);
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            outputView.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+            outputView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        }
+        promptView.setTextColor(Color.parseColor("#4CAF50"));
+        promptView.setOnLongClickListener(v -> {
+            showTerminalMenu();
+            return true;
+        });
+        updatePrompt("/root");
+        outputScroll = findViewById(R.id.terminal_pack_scroll);
+        View terminalRoot = findViewById(R.id.terminal_pack_root);
+        LinearLayout keyStrip = findViewById(R.id.terminal_pack_keys);
+        ViewCompat.setOnApplyWindowInsetsListener(terminalRoot, (view, insets) -> {
+            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+            keyStrip.setVisibility(imeVisible ? View.VISIBLE : View.GONE);
+            return insets;
+        });
+        terminalRoot.post(() -> ViewCompat.requestApplyInsets(terminalRoot));
+        runButton = findViewById(R.id.terminal_pack_run);
+        lockButton = findViewById(R.id.terminal_pack_lock);
+        restartButton = findViewById(R.id.terminal_pack_restart);
+
+        findViewById(R.id.terminal_pack_ai).setOnClickListener(v -> {
+            try { aiLauncher.launch(aiIntentForCurrentDirectory()); }
+            catch (Exception error) { if (service != null) service.reportHostOutput("ai: " + error.getMessage()); }
+        });
+        try {
+            org.json.JSONArray saved = new org.json.JSONArray(getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString("command_history", "[]"));
+            for (int i = Math.max(0, saved.length() - 100); i < saved.length(); i++) history.add(saved.getString(i));
+        } catch (org.json.JSONException ignored) { }
+        commandEdit.setOnKeyListener((v, key, event) -> {
+            if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+            switch (key) {
+                case android.view.KeyEvent.KEYCODE_TAB:
+                    if (commandRunning) { if (service != null && service.canAcceptInput()) sendTerminalInput("\t"); }
+                    else completeCommand();
+                    return true;
+                case android.view.KeyEvent.KEYCODE_DPAD_UP:
+                    if (commandRunning) { if (service != null && service.canAcceptInput()) sendTerminalInput("\u001b[A"); }
+                    else browseHistory(-1);
+                    return true;
+                case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (commandRunning) { if (service != null && service.canAcceptInput()) sendTerminalInput("\u001b[B"); }
+                    else browseHistory(1);
+                    return true;
+                case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
+                    if (commandRunning && service != null && service.canAcceptInput()) sendTerminalInput("\u001b[D");
+                    else if (!commandRunning) return false;
+                    return true;
+                case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
+                    if (commandRunning && service != null && service.canAcceptInput()) sendTerminalInput("\u001b[C");
+                    else if (!commandRunning) return false;
+                    return true;
+                case android.view.KeyEvent.KEYCODE_ENTER: runCommand(); return true;
+                default: return false;
+            }
+        });
+
+        findViewById(R.id.terminal_pack_back).setOnClickListener(v -> finish());
+        findViewById(R.id.terminal_pack_clear).setOnClickListener(v -> {
+            if (service != null) service.clearOutput();
+            else onOutput("\u0000CLEAR\u0000");
+        });
+        lockButton.setOnClickListener(v -> {
+            if (service != null) service.toggleActionLock();
+        });
+        restartButton.setOnClickListener(v -> restartSession());
+        runButton.setOnClickListener(v -> runCommand());
+        commandEdit.addTextChangedListener(modifierWatcher);
+        commandEdit.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
+                runCommand();
+                return true;
+            }
+            return false;
+        });
+
+        findViewById(R.id.terminal_pack_keys).post(this::createKeyStrip);
+        // Keyboard opening/closing resizes the console: stay on the last line, never jump to the top.
+        outputScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot && followOutput) scrollToEndAfterLayout();
+            if (r - l != or - ol) updateColumns();
+        });
+        outputScroll.setOnScrollChangeListener((androidx.core.widget.NestedScrollView.OnScrollChangeListener)
+                (v, x, y, oldX, oldY) -> {
+                    if (y < oldY) followOutput = isScrolledNearBottom();
+                    else if (isScrolledNearBottom()) followOutput = true;
+                    findViewById(R.id.terminal_pack_bottom).setVisibility(followOutput ? View.GONE : View.VISIBLE);
+                });
+        View.OnClickListener focusInput = v -> {
+            if (outputView.hasSelection()) return;
+            commandEdit.requestFocus();
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(commandEdit, InputMethodManager.SHOW_IMPLICIT);
+        };
+        outputView.setOnClickListener(focusInput);
+        findViewById(R.id.terminal_pack_transcript).setOnClickListener(focusInput);
+        setUpToolbar();
+        showFirstUseWarning();
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (commandEdit.hasFocus()) {
+                    commandEdit.clearFocus();
+                    hideKeyboard();
+                } else {
+                    finish();
+                }
+            }
+        });
+    }
+
+    /** Loads a real printable-ASCII wordmark behind the terminal output. */
+    private void showBanner() {
+        TextView banner = findViewById(R.id.terminal_pack_banner);
+        if (banner == null) return;
+        banner.setTypeface(Typeface.MONOSPACE);
+        banner.setGravity(android.view.Gravity.CENTER);
+        banner.setIncludeFontPadding(false);
+        banner.setClickable(false);
+        banner.setFocusable(false);
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                getAssets().open("terminal_banner.txt"), java.nio.charset.StandardCharsets.US_ASCII))) {
+            StringBuilder art = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                // Refuse hidden control characters: the artwork must remain printable ASCII.
+                for (int i = 0; i < line.length(); i++) {
+                    if (line.charAt(i) < 0x20 || line.charAt(i) > 0x7e) {
+                        banner.setVisibility(View.GONE);
+                        return;
+                    }
+                }
+                if (art.length() > 0) art.append('\n');
+                art.append(line);
+            }
+            if (art.length() == 0) {
+                banner.setVisibility(View.GONE);
+                return;
+            }
+            banner.setText(art.toString());
+            banner.setTextSize(12);
+            banner.setVisibility(View.VISIBLE);
+        } catch (java.io.IOException ignored) {
+            banner.setVisibility(View.GONE);
+        }
+    }
+
+    private void startTerminalServiceAndBind() {
+        TerminalActionLockService.start(this);
+        try {
+            bound = bindService(new Intent(this, TerminalActionLockService.class), connection,
+                    Context.BIND_AUTO_CREATE);
+        } catch (RuntimeException failure) {
+            statusView.setText(R.string.terminal_pack_service_unavailable);
+        }
+    }
+
+    private void showFirstUseWarning() {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_ACKNOWLEDGED, false)) {
+            ensureNotificationPermission();
+            startTerminalServiceAndBind();
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.terminal_pack_warning_title)
+                .setMessage(R.string.terminal_pack_warning_message)
+                .setCancelable(false)
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> {
+                    TerminalActionLockService.stop(this);
+                    finish();
+                })
+                .setPositiveButton(R.string.terminal_pack_continue, (dialog, which) ->
+                        {
+                            prefs.edit().putBoolean(PREF_ACKNOWLEDGED, true).apply();
+                            ensureNotificationPermission();
+                            startTerminalServiceAndBind();
+                        })
+                .show();
+    }
+
+    private void ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+        }
+    }
+
+    private float fontSp = 13f;
+    private boolean zooming;
+    private android.view.ScaleGestureDetector zoom;
+    private Boolean chipsRunning;
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
+    private void setUpToolbar() {
+        setFontSize(getSharedPreferences(PREFS, MODE_PRIVATE).getFloat("font_sp", 13f));
+        findViewById(R.id.terminal_pack_menu).setOnClickListener(v -> showTerminalMenu());
+        findViewById(R.id.terminal_pack_smaller).setOnClickListener(v -> setFontSize(fontSp - 1f));
+        findViewById(R.id.terminal_pack_bigger).setOnClickListener(v -> setFontSize(fontSp + 1f));
+        findViewById(R.id.terminal_pack_bottom).setOnClickListener(v -> {
+            followOutput = true;
+            v.setVisibility(View.GONE);
+            scrollToEndAfterLayout();
+        });
+        zoom = new android.view.ScaleGestureDetector(this,
+                new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override public boolean onScale(android.view.ScaleGestureDetector detector) {
+                        setFontSize(fontSp * detector.getScaleFactor());
+                        return true;
+                    }
+                });
+        refreshChips();
+    }
+
+    /** Pinch with two fingers to zoom, without also scrolling or selecting text. */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (zoom == null) return super.dispatchTouchEvent(event);
+        zoom.onTouchEvent(event);
+        int action = event.getActionMasked();
+        if (!zooming && event.getPointerCount() > 1) {
+            zooming = true;
+            android.view.MotionEvent cancel = android.view.MotionEvent.obtain(event);
+            cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+        }
+        if (!zooming) return super.dispatchTouchEvent(event);
+        if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) zooming = false;
+        return true;
+    }
+
+    private void setFontSize(float size) {
+        float next = Math.max(8f, Math.min(24f, size));
+        boolean changed = next != fontSp;
+        fontSp = next;
+        outputView.setTextSize(next);
+        promptView.setTextSize(next);
+        commandEdit.setTextSize(next);
+        if (!changed) return;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat("font_sp", next).apply();
+        outputView.post(() -> {
+            updateColumns();
+            if (!renderScheduled) renderTerminal();
+        });
+    }
+
+    /** Shortcut commands while idle; a single big stop button while something is running. */
+    private void refreshChips() {
+        LinearLayout chips = findViewById(R.id.terminal_pack_chips);
+        boolean running = commandRunning && shellReady;
+        if (chips == null || Boolean.valueOf(running).equals(chipsRunning)) return;
+        chipsRunning = running;
+        chips.removeAllViews();
+        String[] labels = running ? new String[]{"■ Parar", "Colar"}
+                : new String[]{"ls -la", "cd ..", "clear", "apt update", "bot list", "npm start", "Colar"};
+        for (String label : labels) {
+            TextView chip = new TextView(this);
+            chip.setText(label);
+            chip.setTextSize(12f);
+            chip.setTypeface(Typeface.MONOSPACE);
+            chip.setTextColor(label.startsWith("■") ? 0xFFEF5350 : 0xFFFFFFFF);
+            chip.setGravity(android.view.Gravity.CENTER);
+            chip.setPadding(dp(14), 0, dp(14), 0);
+            chip.setBackgroundResource(R.drawable.terminal_key_bg);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            params.setMargins(dp(3), 0, dp(3), 0);
+            chips.addView(chip, params);
+            chip.setOnClickListener(v -> {
+                if (label.equals("Colar")) pasteClipboard();
+                else if (label.startsWith("■")) {
+                    if (!actionLocked) sendTerminalInput("\u0003");
+                } else {
+                    // Keep whatever the user was typing.
+                    String draft = commandEdit.getText().toString();
+                    commandEdit.setText(label);
+                    runCommand();
+                    commandEdit.setText(draft);
+                    commandEdit.setSelection(draft.length());
+                }
+            });
+        }
+    }
+
+    private void copyTranscript() {
+        android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) return;
+        String all = buildTranscript().toString();
+        // Very large clips crash the system clipboard, so keep the most recent part.
+        if (all.length() > 100_000) all = all.substring(all.length() - 100_000);
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("terminal", all));
+        Toast.makeText(this, "Copiado", Toast.LENGTH_SHORT).show();
+    }
+
+    private void pasteClipboard() {
+        android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null || actionLocked) return;
+        android.content.ClipData clip = clipboard.getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0) return;
+        CharSequence text = clip.getItemAt(0).coerceToText(this);
+        if (text == null) return;
+        int start = Math.max(0, commandEdit.getSelectionStart());
+        int end = Math.max(start, commandEdit.getSelectionEnd());
+        // One line only: pasted line breaks must not run commands by surprise.
+        commandEdit.getText().replace(start, end, text.toString().trim().replaceAll("[\\r\\n]+", " "));
+    }
+
+    private void repeatWhileHeld(View view, String key) {
+        Runnable repeat = new Runnable() {
+            @Override public void run() {
+                if (!view.isPressed()) return;
+                onExtraKey(key);
+                view.postDelayed(this, 80);
+            }
+        };
+        view.setOnLongClickListener(v -> {
+            v.post(repeat);
+            return true;
+        });
+    }
+
+    private final java.util.ArrayList<TextView> keyViews = new java.util.ArrayList<>();
+
+    private void createKeyStrip() {
+        LinearLayout firstRow = findViewById(R.id.terminal_pack_keys_row_one);
+        LinearLayout secondRow = findViewById(R.id.terminal_pack_keys_row_two);
+        if (firstRow == null || secondRow == null || firstRow.getChildCount() > 0) return;
+        String[][] keys = {
+                {"ESC", "ESC", "1"}, {"/", "/", "1"}, {"—", "-", "1"},
+                {"HOME", "HOME", "1"}, {"↑", "UP", "1"}, {"END", "END", "1"}, {"PGUP", "PGUP", "1"},
+                {"TAB", "TAB", "2"}, {"CTRL", "CTRL", "2"}, {"ALT", "ALT", "2"},
+                {"←", "LEFT", "2"}, {"↓", "DOWN", "2"}, {"→", "RIGHT", "2"}, {"PGDN", "PGDN", "2"}
+        };
+        for (String[] key : keys) {
+            TextView view = new TextView(this);
+            view.setText(key[0]);
+            view.setTag(key[1]);
+            view.setTextSize(13f);
+            view.setBackgroundResource(R.drawable.terminal_key_bg);
+            view.setTextColor(0xFFFFFFFF);
+            view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            view.setLetterSpacing(0.055f);
+            view.setGravity(android.view.Gravity.CENTER);
+            view.setClickable(true);
+            view.setFocusable(true);
+            LinearLayout row = "1".equals(key[2]) ? firstRow : secondRow;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            params.setMargins(dp(2), dp(2), dp(2), dp(2));
+            row.addView(view, params);
+            view.setOnClickListener(v -> {
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                onExtraKey(key[1]);
+            });
+            if (key[1].equals("UP") || key[1].equals("DOWN") || key[1].equals("LEFT") || key[1].equals("RIGHT")) {
+                repeatWhileHeld(view, key[1]);
+            }
+            keyViews.add(view);
+        }
+        updateControls();
+    }
+
+    private void onExtraKey(String key) {
+        if (actionLocked || !shellReady) return;
+        if ("CTRL".equals(key)) {
+            ctrlSticky = !ctrlSticky;
+            refreshModifierLabels();
+            return;
+        }
+        if ("ALT".equals(key)) {
+            altSticky = !altSticky;
+            refreshModifierLabels();
+            return;
+        }
+        if ("PGUP".equals(key)) {
+            if (commandRunning && service != null && service.canAcceptInput()) sendTerminalInput("\u001b[5~");
+            else outputScroll.scrollBy(0, -outputScroll.getHeight() * 3 / 4);
+            return;
+        }
+        if ("PGDN".equals(key)) {
+            if (commandRunning && service != null && service.canAcceptInput()) sendTerminalInput("\u001b[6~");
+            else outputScroll.scrollBy(0, outputScroll.getHeight() * 3 / 4);
+            return;
+        }
+        if (commandRunning) {
+            if (service == null || !service.canAcceptInput()) return;
+            switch (key) {
+                case "INT" -> sendTerminalInput("\u0003");
+                case "ESC" -> sendTerminalInput("\u001b");
+                case "TAB" -> sendTerminalInput("\t");
+                case "UP" -> sendTerminalInput("\u001b[A");
+                case "DOWN" -> sendTerminalInput("\u001b[B");
+                case "LEFT" -> sendTerminalInput("\u001b[D");
+                case "RIGHT" -> sendTerminalInput("\u001b[C");
+                case "HOME" -> sendTerminalInput("\u001b[H");
+                case "END" -> sendTerminalInput("\u001b[F");
+                case "/", "-" -> sendTerminalInput(key);
+                default -> { }
+            }
+            return;
+        }
+        Editable text = commandEdit.getText();
+        if (text == null) return;
+        int start = Math.max(0, commandEdit.getSelectionStart());
+        int end = Math.max(start, commandEdit.getSelectionEnd());
+        switch (key) {
+            case "INT" -> commandEdit.setText("");
+            case "ESC" -> text.replace(start, end, "\u001b");
+            case "TAB" -> completeCommand();
+            case "HOME" -> commandEdit.setSelection(0);
+            case "END" -> commandEdit.setSelection(text.length());
+            case "LEFT" -> commandEdit.setSelection(Math.max(0, start - 1));
+            case "RIGHT" -> commandEdit.setSelection(Math.min(text.length(), end + 1));
+            case "UP" -> browseHistory(-1);
+            case "DOWN" -> browseHistory(1);
+            case "/", "-" -> text.replace(start, end, key);
+            default -> { }
+        }
+    }
+
+    private void sendTerminalInput(String input) {
+        if (service != null) service.sendInput(input);
+    }
+
+    /** Really replaces the shell process; merely calling start() would reuse a live session. */
+    private void restartSession() {
+        if (actionLocked) return;
+        sessionEnded = false;
+        shellReady = false;
+        commandRunning = false;
+        statusView.setText(R.string.terminal_pack_connecting);
+        if (service != null) service.restartShell();
+        else TerminalActionLockService.start(this);
+        updateControls();
+    }
+
+    private void showTerminalMenu() {
+        String lockLabel = actionLocked ? "Desbloquear ações" : "Bloquear ações";
+        String[] items = {"Limpar terminal", lockLabel, "Reiniciar sessão", "Assistente de código IA", "Copiar tudo", "Colar"};
+        new MaterialAlertDialogBuilder(this)
+                .setItems(items, (dialog, which) -> {
+                    switch (which) {
+                        case 0 -> { if (service != null) service.clearOutput(); }
+                        case 1 -> { if (service != null) service.toggleActionLock(); }
+                        case 2 -> restartSession();
+                        case 4 -> copyTranscript();
+                        case 5 -> pasteClipboard();
+                        case 3 -> {
+                            try { aiLauncher.launch(aiIntentForCurrentDirectory()); }
+                            catch (Exception error) {
+                                if (service != null) service.reportHostOutput("ai: " + error.getMessage());
+                            }
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void updatePrompt(String directory) {
+        if (promptView == null) return;
+        String cwd = directory == null || directory.trim().isEmpty() ? "/root" : directory.trim();
+        String path;
+        if ("/root".equals(cwd)) path = "~";
+        else if (cwd.startsWith("/root/")) path = "~" + cwd.substring("/root".length());
+        else path = cwd;
+        // A long path would squeeze the input off screen; the header already shows it in full.
+        if (path.length() > 18) {
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            path = "…/" + (name.length() > 15 ? name.substring(0, 14) + "…" : name);
+        }
+        String prompt = path + " $ ";
+        SpannableStringBuilder styled = new SpannableStringBuilder(prompt);
+        int pathEnd = path.length();
+        // Termux-style: green path, white $
+        styled.setSpan(new ForegroundColorSpan(Color.parseColor("#4CAF50")), 0, pathEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(Color.WHITE), pathEnd, prompt.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        promptView.setText(styled);
+    }
+
+    private void showKeyboardWhenReady() {
+        if (keyboardAutoShown || commandEdit == null || !shellReady) return;
+        keyboardAutoShown = true;
+        commandEdit.requestFocus();
+        commandEdit.postDelayed(() -> {
+            if (isFinishing() || !hasWindowFocus()) return;
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(commandEdit, InputMethodManager.SHOW_IMPLICIT);
+        }, 300L);
+    }
+
+    private void refreshModifierLabels() {
+        for (TextView view : keyViews) {
+            boolean active = (ctrlSticky && "CTRL".equals(view.getTag()))
+                    || (altSticky && "ALT".equals(view.getTag()));
+            view.setTextColor(active ? 0xFF3DDC97 : 0xFFE6EDF3);
+        }
+    }
+
+    private void browseHistory(int direction) {
+        if (history.isEmpty()) return;
+        if (direction < 0 && historyIndex < 0) historyDraft = commandEdit.getText().toString();
+        if (direction < 0) historyIndex = Math.min(historyIndex + 1, history.size() - 1);
+        else historyIndex = Math.max(historyIndex - 1, -1);
+        String value = historyIndex < 0 ? historyDraft : history.get(history.size() - 1 - historyIndex);
+        commandEdit.setText(value);
+        commandEdit.setSelection(value.length());
+    }
+
+    /** Keeps one hundred recent commands and persists them whether the shell was ready or not. */
+    private void rememberCommand(String command) {
+        history.add(command);
+        if (history.size() > 100) history.remove(0);
+        historyIndex = -1;
+        historyDraft = "";
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString("command_history", new org.json.JSONArray(history).toString()).apply();
+    }
+
+    private void runCommand() {
+        if (actionLocked || service == null) return;
+        String command = commandEdit.getText() == null ? "" : commandEdit.getText().toString();
+        if (commandRunning && shellReady) {
+            if (service.canAcceptInput()) {
+                service.sendInput(command + "\n");
+                commandEdit.setText("");
+                commandEdit.requestFocus();
+            }
+            return;
+        }
+        if (command.trim().isEmpty()) return;
+        if (!shellReady) {
+            // Service queues the command and (re)starts the shell; do not drop user input.
+            rememberCommand(command);
+            commandEdit.setText("");
+            service.executeCommand(command);
+            commandEdit.requestFocus();
+            return;
+        }
+        rememberCommand(command);
+        commandEdit.setText("");
+        forceScrollToBottom = true;
+        updateColumns();
+        if (command.trim().matches("(?s)bot\\s+(?:start|restart|resume)\\b.*")) maybeRequestBatteryExemption();
+        if (!handleAiCommand(command)) service.executeCommand(command);
+        commandEdit.requestFocus();
+    }
+
+    private boolean handleAiCommand(String command) {
+        java.util.List<String> args;
+        try { args = io.github.abdurazaaqmohammed.plugins.ipc.PluginCommandLine.parse(command); }
+        catch (IllegalArgumentException error) { return false; }
+        if (args.isEmpty() || !"ai".equals(args.get(0))) return false;
+        if (service != null) service.reportHostOutput("$ " + command);
+        if (args.size() == 2 && ("help".equals(args.get(1)) || "--help".equals(args.get(1)))) {
+            if (service != null) service.reportHostOutput("Uso: ai \"descreva a tarefa\" | ai setup | ai help. O projeto-alvo é sempre o diretório atual (pwd).");
+            return true;
+        }
+        try {
+            Intent intent = aiIntentForCurrentDirectory();
+            boolean setup = args.size() == 1 || (args.size() == 2 && ("setup".equals(args.get(1)) || "config".equals(args.get(1))));
+            if (!setup) {
+                StringBuilder prompt = new StringBuilder();
+                for (int i = 1; i < args.size(); i++) { if (prompt.length() > 0) prompt.append(' '); prompt.append(args.get(i)); }
+                intent.putExtra(io.github.abdurazaaqmohammed.feature.ai.AiAssistantActivity.EXTRA_PROMPT, prompt.toString())
+                        .putExtra(io.github.abdurazaaqmohammed.feature.ai.AiAssistantActivity.EXTRA_AUTORUN, true);
+            }
+            aiLauncher.launch(intent);
+        } catch (Exception error) {
+            if (service != null) service.reportHostOutput("ai: " + error.getMessage());
+        }
+        return true;
+    }
+
+    private Intent aiIntentForCurrentDirectory() throws java.io.IOException {
+        if (service == null) throw new java.io.IOException("Sessão Debian indisponível");
+        String cwd = service.getWorkingDirectory();
+        java.io.File workspace;
+        String safeCwd = cwd == null ? "" : cwd;
+        if (safeCwd.equals("/downloads") || safeCwd.startsWith("/downloads/")) {
+            // `/downloads` is an app-created guest symlink to Android shared Download.
+            // Host-side mapGuestPath cannot see the PRoot /storage bind mount.
+            String suffix = safeCwd.substring("/downloads".length());
+            while (suffix.startsWith("/")) suffix = suffix.substring(1);
+            java.io.File base = new java.io.File("/storage/emulated/0/Download");
+            if (!base.isDirectory() && new java.io.File("/sdcard/Download").isDirectory()) {
+                base = new java.io.File("/sdcard/Download");
+            }
+            java.io.File baseCanonical = base.getCanonicalFile();
+            java.io.File candidate = suffix.isEmpty() ? baseCanonical : new java.io.File(baseCanonical, suffix).getCanonicalFile();
+            if (!candidate.equals(baseCanonical) && !candidate.toPath().startsWith(baseCanonical.toPath())) {
+                throw new java.io.IOException("O diretório atual não está disponível para o app: " + cwd);
+            }
+            workspace = candidate;
+        } else if (safeCwd.equals("/storage") || safeCwd.startsWith("/storage/")
+                || safeCwd.equals("/sdcard") || safeCwd.startsWith("/sdcard/")) {
+            workspace = new java.io.File(safeCwd).getCanonicalFile();
+        } else {
+            workspace = DebianRootfsManager.mapGuestPath(this, cwd);
+        }
+        if (!workspace.isDirectory()) throw new java.io.IOException("O diretório atual não está disponível para o app: " + cwd);
+        return new Intent(this, io.github.abdurazaaqmohammed.feature.ai.AiAssistantActivity.class)
+                .putExtra(io.github.abdurazaaqmohammed.feature.ai.AiAssistantActivity.EXTRA_WORKSPACE, workspace.getAbsolutePath())
+                .putExtra(io.github.abdurazaaqmohammed.feature.ai.AiAssistantActivity.EXTRA_GUEST_CWD, cwd);
+    }
+
+    private void completeCommand() {
+        if (service == null || !shellReady || commandRunning || actionLocked) return;
+        String original = commandEdit.getText().toString();
+        int cursor = commandEdit.getSelectionStart();
+        if (cursor < 0 || cursor != commandEdit.getSelectionEnd()) return;
+        TerminalCompletion.Word word = TerminalCompletion.word(original, cursor);
+        if (word == null) return;
+        service.complete(word.prefix(), word.command(), candidates -> {
+            if (isDestroyed() || !original.equals(commandEdit.getText().toString())
+                    || cursor != commandEdit.getSelectionStart() || candidates.isEmpty()) return;
+            String prefix = TerminalCompletion.commonPrefix(candidates);
+            if (candidates.size() == 1 || prefix.length() > word.prefix().length()) {
+                String replacement = TerminalCompletion.escape(prefix);
+                if (candidates.size() == 1 && !prefix.endsWith("/")) replacement += " ";
+                commandEdit.getText().replace(word.start(), cursor, replacement);
+                commandEdit.setSelection(word.start() + replacement.length());
+            } else if (service != null) service.reportHostOutput(String.join("  ", candidates));
+        });
+    }
+
+    private void hideKeyboard() {
+        android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null && commandEdit != null) imm.hideSoftInputFromWindow(commandEdit.getWindowToken(), 0);
+    }
+
+    private void updateControls() {
+        boolean canSendInput = commandRunning && service != null && service.canAcceptInput();
+        boolean enabled = service != null && !actionLocked && ((shellReady && (!commandRunning || canSendInput)) || !shellReady);
+        if (commandEdit != null) {
+            commandEdit.setEnabled(true);
+            commandEdit.setHint("");
+        }
+        if (runButton != null) runButton.setEnabled(enabled);
+        if (promptView != null) promptView.setVisibility(commandRunning && shellReady ? View.GONE : View.VISIBLE);
+        if (lockButton != null) {
+            lockButton.setIconResource(actionLocked ? R.drawable.lock_open_24px : R.drawable.lock_24px);
+            lockButton.setContentDescription(getString(actionLocked
+                    ? R.string.terminal_pack_unlock : R.string.terminal_pack_action_lock));
+        }
+        if (restartButton != null) {
+            restartButton.setVisibility(sessionEnded ? View.VISIBLE : View.GONE);
+            restartButton.setEnabled(!actionLocked);
+            restartButton.setAlpha(actionLocked ? 0.35f : 1f);
+        }
+        refreshChips();
+        for (TextView view : keyViews) {
+            boolean scrollKey = "PGUP".equals(view.getTag()) || "PGDN".equals(view.getTag());
+            boolean keyEnabled = service != null && shellReady && !actionLocked
+                    && (!commandRunning || canSendInput || scrollKey);
+            view.setEnabled(keyEnabled);
+            view.setAlpha(keyEnabled ? 1f : 0.35f);
+        }
+    }
+
+    @Override
+    public void onOutput(String text) {
+        if ("\u0000CLEAR\u0000".equals(text)) {
+            screen.reset();
+            renderHandler.removeCallbacks(renderRunnable);
+            renderScheduled = false;
+            followOutput = true;
+            outputView.setText("");
+            outputScroll.scrollTo(0, 0);
+            return;
+        }
+        screen.write(text);
+        // Chatty programs emit hundreds of chunks per second: coalesce them into one frame.
+        if (!renderScheduled) {
+            renderScheduled = true;
+            renderHandler.postDelayed(renderRunnable, 64);
+        }
+    }
+
+    private void renderTerminal() {
+        renderScheduled = false;
+        if (outputView == null) return;
+        // Do not destroy a text selection the user is making; draw once it is dismissed.
+        if (outputView.hasSelection()) {
+            renderScheduled = true;
+            renderHandler.postDelayed(renderRunnable, 250);
+            return;
+        }
+        boolean follow = forceScrollToBottom || followOutput;
+        forceScrollToBottom = false;
+        followOutput = follow;
+        int previousY = outputScroll.getScrollY();
+        outputView.setText(buildTranscript());
+        if (follow) scrollToEndAfterLayout();
+        else outputScroll.post(() -> outputScroll.scrollTo(0, previousY));
+    }
+
+    /** Scrolls before the next frame is drawn. Unlike fullScroll() it never moves keyboard focus. */
+    private void scrollToEndAfterLayout() {
+        outputScroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                outputScroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                View content = outputScroll.getChildAt(0);
+                if (content != null) outputScroll.scrollTo(0, Math.max(0, content.getHeight() - outputScroll.getHeight()));
+                return true;
+            }
+        });
+        outputScroll.invalidate();
+    }
+
+    private boolean isScrolledNearBottom() {
+        View content = outputScroll.getChildAt(0);
+        if (content == null) return true;
+        int distance = content.getBottom() - (outputScroll.getScrollY() + outputScroll.getHeight());
+        return distance <= Math.round(48 * getResources().getDisplayMetrics().density);
+    }
+
+    private SpannableStringBuilder buildTranscript() {
+        SpannableStringBuilder out = new SpannableStringBuilder();
+        int count = screen.lines.size();
+        while (count > 0 && screen.lines.get(count - 1).text.length() == 0) count--;
+        for (int row = 0; row < count; row++) {
+            TerminalScreen.Line line = screen.lines.get(row);
+            if (row > 0) out.append('\n');
+            int start = out.length();
+            out.append(line.text);
+            int length = line.text.length();
+            for (int from = 0, i = 1; i <= length; i++) {
+                if (i < length && line.fg[i] == line.fg[from] && line.bg[i] == line.bg[from]
+                        && line.bold[i] == line.bold[from]) continue;
+                if (line.fg[from] != 0) span(out, new ForegroundColorSpan(line.fg[from]), start + from, start + i);
+                if (line.bg[from] != 0) span(out, new BackgroundColorSpan(line.bg[from]), start + from, start + i);
+                if (line.bold[from]) span(out, new StyleSpan(Typeface.BOLD), start + from, start + i);
+                from = i;
+            }
+            fitQrCodeLine(out, line.text.toString(), start);
+        }
+        return out;
+    }
+
+    private static void span(SpannableStringBuilder out, Object what, int start, int end) {
+        out.setSpan(what, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    /** Tells the PTY how wide the console really is, so progress bars do not wrap. */
+    private void updateColumns() {
+        if (service == null || outputView == null) return;
+        int available = outputView.getWidth() - outputView.getPaddingLeft() - outputView.getPaddingRight();
+        float cell = outputView.getPaint().measureText("M");
+        if (available > 0 && cell > 0) service.setColumns((int) (available / cell));
+    }
+
+    /**
+     * WhatsApp/Telegram bot libraries print login QR codes as block characters or coloured spaces.
+     * Shrink each QR row to fit the width and remove the gap between rows so it can be scanned.
+     */
+    private void fitQrCodeLine(SpannableStringBuilder out, String line, int start) {
+        int end = start + line.length();
+        if (!isQrCodeLine(out, line, start, end)) return;
+        int available = outputView.getWidth() - outputView.getPaddingLeft() - outputView.getPaddingRight();
+        if (available <= 0) available = getResources().getDisplayMetrics().widthPixels;
+        float width = outputView.getPaint().measureText(line);
+        if (width > 0) span(out, new RelativeSizeSpan(Math.min(1f, (available - 2f) / width)), start, end);
+        span(out, new TightLineSpan(Math.round(outputView.getLineSpacingExtra())), start, end);
+    }
+
+    private boolean isQrCodeLine(SpannableStringBuilder out, String line, int start, int end) {
+        if (line.length() < 17) return false;
+        int blocks = 0;
+        boolean onlySpaces = true;
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (ch == '\u2588' || ch == '\u2580' || ch == '\u2584' || ch == '\u258C' || ch == '\u2590') {
+                blocks++;
+                onlySpaces = false;
+            } else if (ch != ' ' && ch != '\u00A0') {
+                return false;
+            }
+        }
+        if (blocks >= 6) return true;
+        // qrcode-terminal's large mode draws modules as spaces with ANSI background colours.
+        return onlySpaces && line.length() >= 34
+                && out.getSpans(start, end, BackgroundColorSpan.class).length > 0;
+    }
+
+    /** Removes the transcript's extra line spacing so QR rows touch, as scanners expect. */
+    private static final class TightLineSpan implements LineHeightSpan {
+        private final int extra;
+
+        TightLineSpan(int extra) { this.extra = extra; }
+
+        @Override
+        public void chooseHeight(CharSequence text, int start, int end, int spanstartv, int lineHeight,
+                                 android.graphics.Paint.FontMetricsInt fm) {
+            if (extra <= 0) return;
+            fm.descent -= extra;
+            fm.bottom -= extra;
+        }
+    }
+
+    @Override
+    public void onState(boolean running, String directory, Integer exitCode, boolean locked) {
+        commandRunning = running;
+        actionLocked = locked;
+        shellReady = service != null && service.isShellReady();
+        updatePrompt(directory);
+        View dot = findViewById(R.id.terminal_pack_dot);
+        // Termux-like minimal dot: gray idle, blue running, red error
+        dot.setBackgroundColor(!shellReady ? 0xFFBDB76B : running ? 0xFF64B5F6
+                : exitCode != null && exitCode != 0 ? 0xFFEF5350 : 0xFFA9A9A9);
+        if (shellReady) sessionEnded = false;
+        if (shellReady && commandEdit != null && !commandRunning && initialCommand != null && !initialCommand.trim().isEmpty()) {
+            String command = initialCommand;
+            initialCommand = null;
+            commandEdit.setText(command);
+            commandEdit.setSelection(command.length());
+            commandEdit.post(this::runCommand);
+        }
+        if (statusView != null) {
+            if (locked) statusView.setText(getString(R.string.terminal_pack_status_locked, directory));
+            else if (running) statusView.setText(getString(R.string.terminal_pack_status_running, directory));
+            else if (shellReady && exitCode != null) {
+                statusView.setText(getString(R.string.terminal_pack_status_exit, exitCode, directory));
+            } else if (shellReady) {
+                statusView.setText(getString(R.string.terminal_pack_status_ready, directory));
+            } else if (!sessionEnded) {
+                statusView.setText(R.string.terminal_pack_connecting);
+            }
+            if (shellReady && service != null) {
+                statusView.append(service.isPtyAvailable() ? " · PTY" : " · básico");
+            }
+        }
+        updateControls();
+        showKeyboardWhenReady();
+    }
+
+    @Override
+    public void onShellEnded() {
+        shellReady = false;
+        commandRunning = false;
+        // Keep controls usable; service auto-restarts once. Show restart if it stays down.
+        sessionEnded = true;
+        findViewById(R.id.terminal_pack_dot).setBackgroundColor(0xFFF85149);
+        statusView.setText(R.string.terminal_pack_shell_ended);
+        updateControls();
+        statusView.postDelayed(() -> {
+            if (!sessionEnded || shellReady) return;
+            TerminalActionLockService.start(this);
+            statusView.setText(R.string.terminal_pack_connecting);
+        }, 800);
+    }
+
+    @Override
+    public void onSessionStopped() {
+        sessionEnded = true;
+        shellReady = false;
+        commandRunning = false;
+        finish();
+    }
+
+    /**
+     * Battery optimisation (Doze, app standby) can freeze a background bot even with a foreground
+     * service. Ask once, at the moment the user starts a bot, to exempt the app.
+     */
+    private void maybeRequestBatteryExemption() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        android.os.PowerManager power = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (power == null || power.isIgnoringBatteryOptimizations(getPackageName())) return;
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_BATTERY_PROMPT, false)) return;
+        prefs.edit().putBoolean(PREF_BATTERY_PROMPT, true).apply();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Manter bots ativos")
+                .setMessage("Para o bot continuar conectado com a tela desligada, permita que o app "
+                        + "ignore a otimização de bateria. Sem isso, o Android pode pausar o bot.")
+                .setPositiveButton("Permitir", (dialog, which) -> openBatteryExemptionSettings())
+                .setNegativeButton("Agora não", null)
+                .show();
+    }
+
+    private void openBatteryExemptionSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException direct) {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (RuntimeException ignored) {
+                Toast.makeText(this, "Abra as configurações de bateria do app manualmente.", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void showPermissionSettingsHint() {
+        Toast.makeText(this, R.string.terminal_pack_notifications_disabled, Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_NOTIFICATIONS && (grantResults.length == 0
+                || grantResults[0] != PackageManager.PERMISSION_GRANTED)) showPermissionSettingsHint();
+    }
+
+    @Override
+    protected void onDestroy() {
+        renderHandler.removeCallbacks(renderRunnable);
+        if (service != null) service.setListener(null);
+        if (bound) {
+            try { unbindService(connection); } catch (IllegalArgumentException ignored) { }
+            bound = false;
+        }
+        super.onDestroy();
+    }
+}

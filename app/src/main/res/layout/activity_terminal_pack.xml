@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/terminal_pack_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#000000">
+
+    <!-- Minimal Termux-like top bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:background="#000000"
+        android:paddingStart="6dp"
+        android:paddingEnd="4dp">
+        <TextView
+            android:id="@+id/terminal_pack_back"
+            android:layout_width="36dp"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:text="‹"
+            android:contentDescription="Voltar"
+            android:textColor="#FFFFFF"
+            android:textSize="26sp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"/>
+        <View
+            android:id="@+id/terminal_pack_dot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="8dp"
+            android:background="#A9A9A9"/>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Termux"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:fontFamily="monospace"/>
+            <TextView
+                android:id="@+id/terminal_pack_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:ellipsize="middle"
+                android:textColor="#A9A9A9"
+                android:textSize="10sp"
+                android:fontFamily="monospace"/>
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/terminal_pack_restart"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="@string/terminal_pack_restart"
+            android:textSize="10sp"
+            android:textColor="#FFFFFF"
+            android:visibility="gone"
+            style="@style/Widget.Material3.Button.TextButton"/>
+        <TextView
+            android:id="@+id/terminal_pack_smaller"
+            android:layout_width="36dp"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:text="A−"
+            android:contentDescription="Diminuir letra"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"/>
+        <TextView
+            android:id="@+id/terminal_pack_bigger"
+            android:layout_width="36dp"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:text="A+"
+            android:contentDescription="Aumentar letra"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"/>
+        <TextView
+            android:id="@+id/terminal_pack_menu"
+            android:layout_width="36dp"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:text="⋮"
+            android:contentDescription="Mais opções"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"/>
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#333333"/>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#000000">
+
+        <!-- Subtle background wordmark; terminal output is drawn above it. -->
+        <TextView
+            android:id="@+id/terminal_pack_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@android:color/transparent"
+            android:gravity="center"
+            android:fontFamily="monospace"
+            android:includeFontPadding="false"
+            android:textColor="#00FF00"
+            android:textSize="12sp"
+            android:alpha="0.12"
+            android:padding="12dp"
+            android:visibility="gone" />
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/terminal_pack_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:descendantFocusability="beforeDescendants"
+            android:overScrollMode="ifContentScrolls"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:scrollbars="vertical"
+            android:background="#000000">
+
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/terminal_pack_transcript"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingEnd="4dp"
+                android:paddingStart="6dp"
+                android:paddingBottom="6dp">
+
+                <TextView
+                    android:id="@+id/terminal_pack_output"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:includeFontPadding="false"
+                    android:paddingStart="0dp"
+                    android:paddingTop="0dp"
+                    android:paddingEnd="2dp"
+                    android:paddingBottom="0dp"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:lineSpacingExtra="1dp"
+                    android:gravity="top|start"
+                    android:textIsSelectable="true" />
+
+                <androidx.appcompat.widget.LinearLayoutCompat
+                    android:id="@+id/terminal_pack_prompt_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:minHeight="20dp">
+
+                    <TextView
+                        android:id="@+id/terminal_pack_prompt"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:includeFontPadding="false"
+                        android:text="~ $ "
+                        android:textColor="#4CAF50"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/terminal_pack_command"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@android:color/transparent"
+                        android:fontFamily="monospace"
+                        android:includeFontPadding="false"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#666666"
+                        android:textCursorDrawable="@drawable/terminal_cursor"
+                        android:textSize="13sp"
+                        android:minHeight="20dp"
+                        android:padding="0dp"
+                        android:singleLine="true"
+                        android:imeOptions="actionSend|flagNoExtractUi"
+                        android:inputType="textNoSuggestions|textVisiblePassword" />
+                </androidx.appcompat.widget.LinearLayoutCompat>
+            </androidx.appcompat.widget.LinearLayoutCompat>
+        </androidx.core.widget.NestedScrollView>
+
+        <TextView
+            android:id="@+id/terminal_pack_bottom"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="10dp"
+            android:gravity="center"
+            android:text="↓"
+            android:contentDescription="Ir para o fim"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:background="@drawable/terminal_key_bg"
+            android:visibility="gone"/>
+    </FrameLayout>
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:background="#111111"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
+        <LinearLayout
+            android:id="@+id/terminal_pack_chips"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"/>
+    </HorizontalScrollView>
+
+    <LinearLayout
+        android:id="@+id/terminal_pack_keys"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#1B1B1B"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="4dp">
+
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
+            <LinearLayout
+                android:id="@+id/terminal_pack_keys_row_one"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"/>
+        </HorizontalScrollView>
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:layout_marginTop="2dp">
+            <LinearLayout
+                android:id="@+id/terminal_pack_keys_row_two"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"/>
+        </HorizontalScrollView>
+    </LinearLayout>
+
+    <!-- Hidden compat controls (IDs kept for code) -->
+    <LinearLayout
+        android:id="@+id/terminal_pack_hidden_actions"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/terminal_pack_clear"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:text="@string/terminal_pack_clear" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/terminal_pack_lock"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:contentDescription="@string/terminal_pack_action_lock"
+            android:text="@string/terminal_pack_action_lock" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/terminal_pack_run"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:contentDescription="@string/terminal_pack_run"
+            android:text="@string/terminal_pack_run" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/terminal_pack_ai"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"/>
+
+</androidx.appcompat.widget.LinearLayoutCompat>

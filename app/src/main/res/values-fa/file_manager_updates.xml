@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="background_operations">عملیات پس‌زمینه</string>
+<string name="background_operations_message">عملیات پرونده در حال اجراست. برای بازیابی پیشرفت آن‌ها ضربه بزنید.</string>
+</resources>

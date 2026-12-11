@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>X File Manager — Documentação Oficial</title>
+  <meta name="description" content="Documentação oficial do X File Manager: Terminal Extension (Debian/PRoot), compatibilidade com Node.js, npm, Python, bots de WhatsApp, ferramentas APK e arquitetura do sistema.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="X File Manager - Início">
+        <img class="brand-logo" src="./assets/logo.png" alt="Logo do X File Manager">
+        <div>
+          <span class="brand-name">X File Manager</span>
+          <span class="brand-tag">Documentação oficial do projeto</span>
+        </div>
+      </a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a class="active" href="./index.html">Visão geral</a>
+        <a href="./terminal-extension.html">Terminal Extension</a>
+        <a href="./site.html">Publicação do site</a>
+        <a href="https://github.com/sharkzzkk/X-File-Manager" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <div>
+          <div class="kicker">Gerenciador de arquivos Android + ambiente Linux</div>
+          <h1>X File Manager.<br>Terminal Extension com execução real.</h1>
+          <p class="lead">
+            O X File Manager é um gerenciador de arquivos Android com dois painéis e um conjunto de ferramentas técnicas.
+            O <strong>Terminal Extension</strong> adiciona um ambiente <strong>Debian</strong> executado via <strong>PRoot</strong> dentro do app,
+            com shell Bash, APT, Node.js/npm, Python e suporte a execução de projetos e bots (incluindo bots de WhatsApp baseados em Node.js).
+          </p>
+          <div class="hero-actions">
+            <a class="btn" href="./terminal-extension.html">Ler documentação técnica</a>
+            <a class="btn secondary" href="#compatibilidade">Ver compatibilidade</a>
+          </div>
+        </div>
+
+        <aside class="hero-meta" aria-label="Informações do projeto">
+          <div class="meta-label">Informações do projeto</div>
+          <ul class="meta-list">
+            <li><span>Projeto</span><strong>X File Manager</strong></li>
+            <li><span>Terminal</span><strong>Debian Trixie (PRoot)</strong></li>
+            <li><span>Shell</span><strong>Bash + PTY</strong></li>
+            <li><span>Pacotes</span><strong>APT / pkg</strong></li>
+            <li><span>Runtimes</span><strong>Node.js, npm, Python*</strong></li>
+            <li><span>Build</span><strong>__BUILD_SHA__</strong></li>
+          </ul>
+          <p class="muted mt-16 mb-0" style="font-size:12px;line-height:1.7;">*Python e outros pacotes são instalados via APT conforme necessidade.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Sistemas</div>
+          <h2>Componentes principais</h2>
+          <p>O projeto combina gerenciamento de arquivos, ferramentas APK e um terminal Linux embutido. Abaixo está a visão organizada dos sistemas que compõem o app.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-label">Sistema 01</div>
+            <h3>Gerenciador de arquivos</h3>
+            <p>Navegação em dois painéis, operações com arquivos, visualização, suporte a arquivos compactados e integração com ferramentas do próprio app.</p>
+          </article>
+          <article class="card">
+            <div class="card-label">Sistema 02</div>
+            <h3>Terminal Extension</h3>
+            <p>Ambiente Debian em espaço de usuário com PRoot, sessão Bash persistente, interface estilo Termux, Action Lock e execução de comandos reais.</p>
+          </article>
+          <article class="card">
+            <div class="card-label">Sistema 03</div>
+            <h3>Ferramentas APK</h3>
+            <p>Extração de APKs instalados e fluxo de compilação/assinatura/entrega de APK a partir de projeto descompilado (APK Compiler).</p>
+          </article>
+          <article class="card">
+            <div class="card-label">Sistema 04</div>
+            <h3>Node.js / npm</h3>
+            <p>Bootstrap de Node/npm no ambiente Debian, instalação de dependências, execução de scripts (<code>npm install</code>, <code>npm start</code>, <code>npm run</code>) e correções para PRoot/Android.</p>
+          </article>
+          <article class="card">
+            <div class="card-label">Sistema 05</div>
+            <h3>Supervisor de bots</h3>
+            <p>Comando <code>bot</code> para iniciar, parar, reiniciar, listar e acompanhar logs de processos longos em segundo plano, com reinício automático.</p>
+          </article>
+          <article class="card">
+            <div class="card-label">Sistema 06</div>
+            <h3>AI Code Assistant</h3>
+            <p>Agente de código no terminal (<code>ai</code>) com suporte a provedores configuráveis e fluxo de aprovação para ações sensíveis.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="compatibilidade">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Compatibilidade</div>
+          <h2>Compatibilidade de runtimes e bots</h2>
+          <p>Matriz objetiva do que o Terminal Extension suporta. A compatibilidade depende também da arquitetura do aparelho, dependências nativas do projeto e permissões do Android.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Status</th>
+                <th>Como usar</th>
+                <th>Observações técnicas</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Debian / APT</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg update</code> / <code>pkg install ...</code></td>
+                <td>Ambiente Debian Trixie no armazenamento privado do app (PRoot). <code>pkg</code> é shim para APT.</td>
+              </tr>
+              <tr>
+                <td><strong>Node.js + npm</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>npm install</code>, <code>npm start</code>, <code>node app.js</code></td>
+                <td>Bootstrap automático no primeiro uso. Cache local, retry e correções para PRoot/Android.</td>
+              </tr>
+              <tr>
+                <td><strong>Python</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg install python3 python3-pip</code></td>
+                <td>Instalado pelos pacotes Debian. Ideal para scripts, automações e APIs. Pacotes com binários nativos dependem da disponibilidade no Debian/ABI.</td>
+              </tr>
+              <tr>
+                <td><strong>Bots WhatsApp (Node.js / Baileys)</strong></td>
+                <td><span class="badge">Compatível</span></td>
+                <td><code>npm install</code> → <code>npm start</code> → <code>bot start nome</code></td>
+                <td>Compatível com projetos Node.js (ex.: Baileys). Faça pareamento/QR em primeiro plano; depois rode em background com <code>bot</code>. Módulos nativos podem exigir ajuste.</td>
+              </tr>
+              <tr>
+                <td><strong>Bots WhatsApp (Python)</strong></td>
+                <td><span class="badge">Compatível</span></td>
+                <td><code>pkg install python3</code> + libs do projeto</td>
+                <td>Depende das bibliotecas usadas pelo bot. Projetos puros em Python tendem a funcionar melhor que stacks com binários nativos específicos.</td>
+              </tr>
+              <tr>
+                <td><strong>Git / curl / wget</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg install git curl wget</code></td>
+                <td>Pacotes Debian padrão.</td>
+              </tr>
+              <tr>
+                <td><strong>FFmpeg / yt-dlp</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg install ffmpeg yt-dlp</code></td>
+                <td>Útil para bots e automações de mídia.</td>
+              </tr>
+              <tr>
+                <td><strong>Processos longos / servidores</strong></td>
+                <td><span class="badge">Compatível</span></td>
+                <td><code>bot start ...</code> / sessões PTY</td>
+                <td>Funciona para bots e serviços leves. O Android pode limitar apps em background dependendo do fabricante/bateria.</td>
+              </tr>
+              <tr>
+                <td><strong>Pacotes nativos (C/C++, .node)</strong></td>
+                <td><span class="badge">Depende</span></td>
+                <td><code>pkg install build-essential python3 make g++</code></td>
+                <td>Alguns módulos nativos compilam/funcionam; outros podem falhar por limitações do Android/PRoot (ex.: dlopen/namespace).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="note mt-16">
+          <strong>Nota sobre bots de WhatsApp:</strong> o Terminal Extension oferece o ambiente (Node/Python, rede, processos, logs e supervisor). O funcionamento final depende do código do bot, das bibliotecas usadas e do pareamento da conta (QR/código). Bibliotecas com dependências nativas podem precisar de adaptação.
+        </div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Arquitetura</div>
+          <h2>Como o Terminal Extension funciona</h2>
+          <p>O terminal é composto por camadas claras: interface, serviço de sessão, protocolo de execução e ambiente Linux em espaço de usuário.</p>
+        </div>
+
+        <div class="grid-4">
+          <article class="card soft">
+            <div class="card-label">Camada 01</div>
+            <h3>Interface</h3>
+            <p><strong>TerminalPackActivity</strong> renderiza saída, prompt, atalhos e teclas. Recebe input do usuário e exibe o estado da sessão.</p>
+          </article>
+          <article class="card soft">
+            <div class="card-label">Camada 02</div>
+            <h3>Serviço de sessão</h3>
+            <p><strong>TerminalActionLockService</strong> mantém o processo shell, notificação, locks, fila de comandos e ciclo de vida da sessão.</p>
+          </article>
+          <article class="card soft">
+            <div class="card-label">Camada 03</div>
+            <h3>Protocolo</h3>
+            <p><strong>ShellProtocol</strong> monta comandos, trata modo interativo/PTY e marca status de saída sem corromper o terminal.</p>
+          </article>
+          <article class="card soft">
+            <div class="card-label">Camada 04</div>
+            <h3>Runtime Linux</h3>
+            <p><strong>Debian + PRoot</strong> executa binários e pacotes no ambiente isolado do app, com montagens para storage do Android.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Uso rápido</div>
+          <h2>Exemplos de uso</h2>
+          <p>Comandos típicos para preparar o ambiente, instalar dependências e executar projetos.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-label">Node.js / Bot WhatsApp</div>
+            <pre><code>pkg update
+pkg install nodejs npm git ffmpeg
+
+cd /storage/emulated/0/bot
+npm install
+npm start
+
+# após parear (QR/código), rodar em background
+bot start whatsapp-bot
+bot logs whatsapp-bot -f</code></pre>
+          </div>
+          <div class="card">
+            <div class="card-label">Python</div>
+            <pre><code>pkg update
+pkg install python3 python3-pip git
+
+cd /storage/emulated/0/meu-projeto
+pip install -r requirements.txt
+python3 main.py
+
+# processo longo em background
+bot start api "python3 main.py"</code></pre>
+          </div>
+        </div>
+
+        <div class="note">
+          <strong>Recomendação:</strong> para projetos com dependências nativas ou muitos symlinks, execute em <code>/root</code> (filesystem do Debian) e use <code>/storage/emulated/0</code> para copiar arquivos de entrada/saída.
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Documentação</div>
+          <h2>Guias técnicos</h2>
+          <p>Documentação separada por objetivo: operação do terminal e publicação do site.</p>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="icon-line">&gt;_</div>
+            <h3>Terminal Extension</h3>
+            <p>Guia completo do ambiente Debian/PRoot, PTY, APT/pkg, Node.js/npm, Python, bots de WhatsApp, supervisor <code>bot</code>, armazenamento, segurança e troubleshooting.</p>
+            <p class="mt-16"><a href="./terminal-extension.html">Abrir documentação do Terminal Extension →</a></p>
+          </article>
+          <article class="card">
+            <div class="icon-line">GH</div>
+            <h3>Publicação do site</h3>
+            <p>Estrutura do site estático, workflow do GitHub Actions e configuração do GitHub Pages para publicar a documentação automaticamente.</p>
+            <p class="mt-16"><a href="./site.html">Abrir documentação de publicação →</a></p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/logo.png" alt="Logo X File Manager">
+        <div>
+          <div class="footer-title">X File Manager</div>
+          <div class="footer-text">
+            Projeto mantido por Shark. Baseado no MP Manager (Abdurazaaq Mohammed e contribuidores).<br>
+            Licença GPL-3.0. Build: __BUILD_SHA__ · __BUILD_TIME__
+          </div>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="./terminal-extension.html">Terminal Extension</a>
+        <a href="./site.html">Publicação</a>
+        <a href="https://github.com/sharkzzkk/X-File-Manager" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
