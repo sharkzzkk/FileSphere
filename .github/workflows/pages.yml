@@ -1,68 +1,39 @@
-name: Build and Deploy Site
+name: Publish GitHub Pages
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build site
+  publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Prepare static site
+      - name: Publish site to gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          rm -rf dist
-          mkdir -p dist
-          cp -r site/. dist/
-          # Include key project docs as downloadable references
-          mkdir -p dist/docs/raw
-          cp README.md dist/docs/raw/README.md
-          cp docs/TERMINAL_EXPANSION_PACK.md dist/docs/raw/TERMINAL_EXPANSION_PACK.md
-          cp docs/AI_CODE_ASSISTANT.md dist/docs/raw/AI_CODE_ASSISTANT.md
-          cp LICENSE dist/docs/raw/LICENSE.txt
-          # Stamp build metadata
-          BUILD_TIME="$(date -u +"%Y-%m-%d %H:%M:%S UTC")"
-          SHORT_SHA="$(git rev-parse --short HEAD)"
-          printf '%s\n' "$BUILD_TIME" > dist/build-time.txt
-          printf '%s\n' "$SHORT_SHA" > dist/build-sha.txt
-          sed -i "s/__BUILD_TIME__/$BUILD_TIME/g" dist/index.html dist/terminal-extension.html dist/site.html || true
-          sed -i "s/__BUILD_SHA__/$SHORT_SHA/g" dist/index.html dist/terminal-extension.html dist/site.html || true
-          echo "Built site for $SHORT_SHA at $BUILD_TIME"
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    name: Deploy to GitHub Pages
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v4
+          tmp="$(mktemp -d)"
+          cp -a site/. "$tmp/"
+          cd "$tmp"
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish site from ${GITHUB_SHA::7}"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -q --force origin gh-pages
