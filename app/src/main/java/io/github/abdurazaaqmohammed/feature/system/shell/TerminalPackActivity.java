@@ -213,7 +213,12 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             int leftInset = Math.max(bars.left, ime.left);
             int rightInset = Math.max(bars.right, ime.right);
             view.setPadding(leftInset, bars.top, rightInset, bottomInset);
+            // Termux-like: extra keys only with keyboard; chips only when keyboard is closed
             keyStrip.setVisibility(imeVisible ? View.VISIBLE : View.GONE);
+            View chipsScroll = findViewById(R.id.terminal_pack_chips_scroll);
+            if (chipsScroll != null) {
+                chipsScroll.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
+            }
             return insets;
         });
         terminalRoot.post(() -> ViewCompat.requestApplyInsets(terminalRoot));
@@ -548,8 +553,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         LinearLayout firstRow = findViewById(R.id.terminal_pack_keys_row_one);
         LinearLayout secondRow = findViewById(R.id.terminal_pack_keys_row_two);
         if (firstRow == null || secondRow == null || firstRow.getChildCount() > 0) return;
+        // Classic Termux extra-keys (two fixed rows, equal-width keys)
         String[][] keys = {
-                // Classic Termux extra-keys layout (two rows)
                 {"ESC", "ESC", "1"}, {"TAB", "TAB", "1"}, {"CTRL", "CTRL", "1"}, {"ALT", "ALT", "1"},
                 {"-", "-", "1"}, {"/", "/", "1"}, {"|", "|", "1"},
                 {"HOME", "HOME", "2"}, {"↑", "UP", "2"}, {"END", "END", "2"}, {"PGUP", "PGUP", "2"},
@@ -567,13 +572,11 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             view.setGravity(android.view.Gravity.CENTER);
             view.setClickable(true);
             view.setFocusable(true);
-            view.setMinWidth(dp(48));
-            view.setMinHeight(dp(40));
-            view.setPadding(dp(10), 0, dp(10), 0);
+            view.setMinHeight(dp(38));
             LinearLayout row = "1".equals(key[2]) ? firstRow : secondRow;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            params.setMargins(dp(3), dp(3), dp(3), dp(3));
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            params.setMargins(dp(1), dp(1), dp(1), dp(1));
             row.addView(view, params);
             view.setOnClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
