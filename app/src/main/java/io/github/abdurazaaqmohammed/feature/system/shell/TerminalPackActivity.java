@@ -227,8 +227,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             // Deliberately use only the device keyboard. The old CTRL/ALT/arrow
             // shortcut strip is removed; this avoids duplicate input surfaces.
             keyStrip.setVisibility(View.GONE);
-            findViewById(R.id.terminal_pack_chips_scroll)
-                    .setVisibility(imeVisible ? View.GONE : View.VISIBLE);
+            // No in-app action chips: commands and paste are done with the device keyboard.
+            findViewById(R.id.terminal_pack_chips_scroll).setVisibility(View.GONE);
             terminalRoot.setPadding(bars.left, bars.top, bars.right, safeBottom);
             restoreViewportBeforeDraw();
             return WindowInsetsCompat.CONSUMED;
@@ -510,42 +510,10 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         });
     }
 
-    /** Shortcut commands while idle; a single big stop button while something is running. */
+    /** The terminal intentionally has no CTRL-C/Colar action chips. */
     private void refreshChips() {
-        LinearLayout chips = findViewById(R.id.terminal_pack_chips);
-        boolean running = commandRunning && shellReady;
-        if (chips == null || Boolean.valueOf(running).equals(chipsRunning)) return;
-        chipsRunning = running;
-        chips.removeAllViews();
-        String[] labels = running ? new String[]{"CTRL-C", "Colar"}
-                : new String[]{"clear", "Colar"};
-        for (String label : labels) {
-            TextView chip = new TextView(this);
-            chip.setText(label);
-            chip.setTextSize(12f);
-            chip.setTypeface(Typeface.MONOSPACE);
-            chip.setTextColor(0xFFE8E8E8);
-            chip.setGravity(android.view.Gravity.CENTER);
-            chip.setPadding(dp(14), 0, dp(14), 0);
-            chip.setBackgroundResource(R.drawable.terminal_key_bg);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            params.setMargins(dp(3), 0, dp(3), 0);
-            chips.addView(chip, params);
-            chip.setOnClickListener(v -> {
-                if (label.equals("Colar")) pasteClipboard();
-                else if (label.equals("CTRL-C") || label.startsWith("■")) {
-                    if (!actionLocked) sendTerminalInput("\u0003");
-                } else {
-                    // Keep whatever the user was typing.
-                    String draft = commandEdit.getText().toString();
-                    commandEdit.setText(label);
-                    runCommand();
-                    commandEdit.setText(draft);
-                    commandEdit.setSelection(draft.length());
-                }
-            });
-        }
+        View chips = findViewById(R.id.terminal_pack_chips_scroll);
+        if (chips != null) chips.setVisibility(View.GONE);
     }
 
     private void copyTranscript() {
@@ -716,7 +684,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
 
     private void showTerminalMenu() {
         String lockLabel = actionLocked ? "Desbloquear ações" : "Bloquear ações";
-        String[] items = {"Limpar terminal", lockLabel, "Reiniciar sessão", "Assistente de código IA", "Copiar tudo", "Colar"};
+        String[] items = {"Limpar terminal", lockLabel, "Reiniciar sessão", "Assistente de código IA", "Copiar tudo"};
         new MaterialAlertDialogBuilder(this)
                 .setItems(items, (dialog, which) -> {
                     switch (which) {
@@ -724,7 +692,6 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
                         case 1 -> { if (service != null) service.toggleActionLock(); }
                         case 2 -> restartSession();
                         case 4 -> copyTranscript();
-                        case 5 -> pasteClipboard();
                         case 3 -> {
                             try { aiLauncher.launch(aiIntentForCurrentDirectory()); }
                             catch (Exception error) {

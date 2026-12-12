@@ -14,7 +14,7 @@
     </LinearLayout>
     <FrameLayout android:id="@+id/terminal_pack_console" android:layout_width="match_parent" android:layout_height="0dp" android:background="@android:color/transparent" android:layout_weight="1">
         <io.github.abdurazaaqmohammed.feature.system.shell.TerminalOutputScrollView android:id="@+id/terminal_pack_scroll" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false" android:overScrollMode="never" android:scrollbars="vertical" android:background="@android:color/transparent" android:descendantFocusability="beforeDescendants">
-            <LinearLayout android:id="@+id/terminal_pack_transcript" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="bottom" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <LinearLayout android:id="@+id/terminal_pack_transcript" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="top" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="4dp">
                 <TextView android:id="@+id/terminal_pack_output" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:includeFontPadding="false" android:textColor="#F2F2F2" android:textSize="13sp" android:lineSpacingExtra="0dp" android:gravity="bottom|start" android:textIsSelectable="true" />
             </LinearLayout>
         </io.github.abdurazaaqmohammed.feature.system.shell.TerminalOutputScrollView>
@@ -22,10 +22,10 @@
         <TextView android:id="@+id/terminal_pack_bottom" android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="bottom|end" android:layout_margin="8dp" android:gravity="center" android:text="↓" android:textColor="#FFFFFF" android:textSize="18sp" android:background="@drawable/terminal_key_bg" android:visibility="gone" />
     </FrameLayout>
     <LinearLayout android:id="@+id/terminal_pack_bottom_chrome" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:background="@android:color/transparent">
-        <HorizontalScrollView android:id="@+id/terminal_pack_chips_scroll" android:layout_width="match_parent" android:layout_height="48dp" android:scrollbars="none" android:background="@android:color/transparent" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <HorizontalScrollView android:id="@+id/terminal_pack_chips_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:visibility="gone" android:scrollbars="none" android:background="@android:color/transparent" android:paddingStart="4dp" android:paddingEnd="4dp">
             <LinearLayout android:id="@+id/terminal_pack_chips" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" />
         </HorizontalScrollView>
-        <LinearLayout android:id="@+id/terminal_pack_keys" android:layout_width="match_parent" android:layout_height="96dp" android:orientation="vertical" android:padding="0dp" android:background="#000000" android:visibility="gone">
+        <LinearLayout android:id="@+id/terminal_pack_keys" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="vertical" android:padding="0dp" android:background="#000000" android:visibility="gone">
             <LinearLayout android:id="@+id/terminal_pack_keys_row_one" android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal" android:gravity="center_vertical" />
             <LinearLayout android:id="@+id/terminal_pack_keys_row_two" android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal" android:gravity="center_vertical" />
         </LinearLayout>
