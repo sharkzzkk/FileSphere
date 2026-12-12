@@ -11,6 +11,9 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.Animation;
 import android.view.inputmethod.EditorInfo;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -44,16 +47,17 @@ public final class AiAssistantActivity extends BaseActivity {
     public static final String EXTRA_GUEST_CWD = "ai_guest_cwd";
     public static final String EXTRA_RESULT = "ai_transcript";
 
-    private static final int BG = 0xff0b1018;
-    private static final int PANEL = 0xff111925;
-    private static final int BAR = 0xff101722;
-    private static final int BORDER = 0xff263346;
-    private static final int FG = 0xffe8eef7;
-    private static final int DIM = 0xff91a0b5;
-    private static final int ACCENT = 0xff72b7ff;
-    private static final int USER_BUBBLE = 0xff20334b;
-    private static final int AI_BUBBLE = 0xff151f2d;
-    private static final int SYSTEM_BUBBLE = 0xff252330;
+    // Monochrome TUI palette: the content, not decoration, is the focus.
+    private static final int BG = 0xff000000;
+    private static final int PANEL = 0xff090909;
+    private static final int BAR = 0xff000000;
+    private static final int BORDER = 0xff2b2b2b;
+    private static final int FG = 0xfff5f5f5;
+    private static final int DIM = 0xff8a8a8a;
+    private static final int ACCENT = 0xffffffff;
+    private static final int USER_BUBBLE = 0xff151515;
+    private static final int AI_BUBBLE = 0xff080808;
+    private static final int SYSTEM_BUBBLE = 0xff101010;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AiProvider[] providers = AiProvider.PRESETS.toArray(new AiProvider[0]);
@@ -65,6 +69,7 @@ public final class AiAssistantActivity extends BaseActivity {
     private EditText promptInput;
     private LinearLayout idleCenter;
     private TextView currentAssistantMessage;
+    private TextView activityIndicator;
     private final StringBuilder conversationTranscript = new StringBuilder();
     private int lastAgentResponseStart;
     private AiCredentialStore credentialStore;
@@ -82,8 +87,10 @@ public final class AiAssistantActivity extends BaseActivity {
         credentialStore = new AiCredentialStore(this);
         setTitle("XFM AI");
         if (getSupportActionBar() != null) getSupportActionBar().hide();
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN);
         loadSettings();
 
         LinearLayout root = new LinearLayout(this);
@@ -101,7 +108,7 @@ public final class AiAssistantActivity extends BaseActivity {
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("XFM  /  AI STUDIO");
+        title.setText("XFM AI  /  CODE AGENT");
         title.setTextColor(FG);
         title.setTextSize(14);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -117,7 +124,7 @@ public final class AiAssistantActivity extends BaseActivity {
 
         ImageButton settingsBtn = new ImageButton(this);
         settingsBtn.setImageResource(android.R.drawable.ic_menu_preferences);
-        settingsBtn.setBackground(makeRounded(0xff1b293a, dp(12)));
+        settingsBtn.setBackground(makeRounded(0xff111111, dp(7)));
         settingsBtn.setColorFilter(FG);
         settingsBtn.setContentDescription("Configurações da IA");
         settingsBtn.setPadding(dp(9), dp(7), dp(9), dp(7));
@@ -135,7 +142,7 @@ public final class AiAssistantActivity extends BaseActivity {
         workspaceBar.setPadding(dp(18), dp(8), dp(18), dp(8));
         workspaceBar.setBackgroundColor(0xff0e1621);
         TextView workspaceIcon = new TextView(this);
-        workspaceIcon.setText("▣");
+        workspaceIcon.setText("◆");
         workspaceIcon.setTextColor(ACCENT);
         workspaceIcon.setTextSize(13);
         workspaceBar.addView(workspaceIcon);
@@ -207,7 +214,7 @@ public final class AiAssistantActivity extends BaseActivity {
         compose.setOrientation(LinearLayout.HORIZONTAL);
         compose.setGravity(Gravity.CENTER_VERTICAL);
         compose.setPadding(dp(12), dp(6), dp(7), dp(6));
-        compose.setBackground(makeRounded(0xff0c1420, dp(15)));
+        compose.setBackground(makeRounded(0xff0b0b0b, dp(7)));
         promptInput = new EditText(this);
         promptInput.setBackgroundColor(Color.TRANSPARENT);
         promptInput.setTextColor(FG);
@@ -230,20 +237,21 @@ public final class AiAssistantActivity extends BaseActivity {
         });
         compose.addView(promptInput, new LinearLayout.LayoutParams(0, -2, 1f));
         Button sendBtn = new Button(this);
-        sendBtn.setText("Enviar");
-        sendBtn.setTextColor(0xff07111e);
+        sendBtn.setText("↑");
+        sendBtn.setContentDescription("Enviar mensagem");
+        sendBtn.setTextColor(Color.WHITE);
         sendBtn.setTextSize(12);
         sendBtn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         sendBtn.setAllCaps(false);
         sendBtn.setMinWidth(0);
         sendBtn.setMinimumWidth(0);
         sendBtn.setPadding(dp(14), dp(3), dp(14), dp(3));
-        sendBtn.setBackground(makeRounded(ACCENT, dp(11)));
+        sendBtn.setBackground(makeRounded(0xff202020, dp(7)));
         sendBtn.setOnClickListener(v -> submit());
         compose.addView(sendBtn, new LinearLayout.LayoutParams(-2, dp(40)));
         inputPanel.addView(compose, new LinearLayout.LayoutParams(-1, -2));
         TextView shortcuts = new TextView(this);
-        shortcuts.setText("ENTER envia   ·   SHIFT + ENTER quebra linha   ·   ⚙ configurações");
+        shortcuts.setText("ENTER enviar   ·   SHIFT+ENTER nova linha   ·   CONFIG");
         shortcuts.setTextColor(0xff718198);
         shortcuts.setTextSize(10);
         shortcuts.setPadding(dp(4), dp(7), dp(4), 0);
@@ -268,12 +276,12 @@ public final class AiAssistantActivity extends BaseActivity {
 
     private void addSuggestion(LinearLayout parent, String title, String prompt) {
         TextView chip = new TextView(this);
-        chip.setText(title + "   ›");
+        chip.setText("[ " + title + " ]");
         chip.setTextColor(FG);
         chip.setTextSize(13);
         chip.setGravity(Gravity.CENTER_VERTICAL);
         chip.setPadding(dp(15), dp(12), dp(15), dp(12));
-        chip.setBackground(makeRounded(0xff141f2d, dp(12)));
+        chip.setBackground(makeRounded(0xff111111, dp(6)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.leftMargin = dp(8);
         lp.rightMargin = dp(8);
@@ -291,7 +299,36 @@ public final class AiAssistantActivity extends BaseActivity {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(radius);
+        drawable.setStroke(dp(1), BORDER);
         return drawable;
+    }
+
+    private Animation pulseAnimation() {
+        AlphaAnimation pulse = new AlphaAnimation(0.42f, 1f);
+        pulse.setDuration(720L);
+        pulse.setRepeatMode(Animation.REVERSE);
+        pulse.setRepeatCount(Animation.INFINITE);
+        return pulse;
+    }
+
+    private void showActivityIndicator() {
+        if (activityIndicator != null) return;
+        activityIndicator = messageText("· THINKING", DIM, true);
+        activityIndicator.setTextSize(12);
+        activityIndicator.setTypeface(Typeface.MONOSPACE);
+        activityIndicator.startAnimation(pulseAnimation());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        lp.bottomMargin = dp(10);
+        messagesContainer.addView(activityIndicator, lp);
+        scrollBottom();
+    }
+
+    private void hideActivityIndicator() {
+        if (activityIndicator == null) return;
+        activityIndicator.clearAnimation();
+        messagesContainer.removeView(activityIndicator);
+        activityIndicator = null;
     }
 
     private void refreshStatusLine() {
@@ -385,7 +422,7 @@ public final class AiAssistantActivity extends BaseActivity {
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
 
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog)
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Configuração")
                 .setView(form)
                 .setPositiveButton("Salvar", (d, w) -> {
@@ -426,6 +463,8 @@ public final class AiAssistantActivity extends BaseActivity {
         promptInput.setText("");
         currentAssistantMessage = null;
         appendUser(prompt);
+        showActivityIndicator();
+        statusLine.startAnimation(pulseAnimation());
         lastAgentResponseStart = conversationTranscript.length();
         updateIdleVisibility();
 
@@ -483,6 +522,8 @@ public final class AiAssistantActivity extends BaseActivity {
     }
 
     private void finishTerminalRequestIfNeeded() {
+        if (statusLine != null) statusLine.clearAnimation();
+        hideActivityIndicator();
         if (!getIntent().getBooleanExtra(EXTRA_AUTORUN, false)) return;
         String conversation = conversationTranscript.length() >= lastAgentResponseStart
                 ? conversationTranscript.substring(lastAgentResponseStart).trim()
@@ -502,6 +543,7 @@ public final class AiAssistantActivity extends BaseActivity {
     }
 
     private void appendAgent(String value) {
+        hideActivityIndicator();
         String normalized = normalizeAiText(value);
         if (normalized.isEmpty()) return;
         conversationTranscript.append(normalized);
@@ -553,7 +595,7 @@ public final class AiAssistantActivity extends BaseActivity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(14), dp(11), dp(14), dp(12));
-        card.setBackground(makeRounded(color, dp(14)));
+        card.setBackground(makeRounded(color, dp(6)));
         TextView header = new TextView(this);
         header.setText(label);
         header.setTextColor(label.equals("VOCÊ") ? 0xffa9d6ff : ACCENT);
@@ -568,6 +610,10 @@ public final class AiAssistantActivity extends BaseActivity {
         lp.topMargin = dp(7);
         lp.bottomMargin = dp(7);
         messagesContainer.addView(card, lp);
+        card.setAlpha(0f);
+        card.setTranslationY(dp(6));
+        card.animate().alpha(1f).translationY(0f).setDuration(180L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         return card;
     }
 
@@ -607,7 +653,7 @@ public final class AiAssistantActivity extends BaseActivity {
         e.setTextSize(13);
         e.setTypeface(Typeface.MONOSPACE);
         e.setPadding(dp(10), dp(8), dp(10), dp(8));
-        e.setBackgroundColor(0xff1a1a1a);
+        e.setBackground(makeRounded(0xff0b0b0b, dp(5)));
         return e;
     }
 
