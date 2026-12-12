@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#30B8D8FF">
+<!-- Liquid-glass panel: translucent fill, bright hairline, soft inner sheen. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
     <item>
         <shape android:shape="rectangle">
-            <gradient android:angle="270" android:startColor="#D91B2A3C" android:centerColor="#C9121C2A" android:endColor="#E00B111C"/>
-            <corners android:radius="22dp"/>
-            <stroke android:width="1dp" android:color="#526A86A8"/>
+            <gradient
+                android:angle="270"
+                android:startColor="#30FFFFFF"
+                android:centerColor="#1CFFFFFF"
+                android:endColor="#14FFFFFF"/>
+            <corners android:radius="26dp"/>
+            <stroke android:width="1dp" android:color="#33FFFFFF"/>
         </shape>
     </item>
 </ripple>

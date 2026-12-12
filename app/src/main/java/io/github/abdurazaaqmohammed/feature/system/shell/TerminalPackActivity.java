@@ -52,6 +52,9 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     public static final String EXTRA_TERMINAL_PACK = "terminal_pack_mode";
     public static final String EXTRA_INITIAL_COMMAND = "terminal_initial_command";
     private static final int REQUEST_NOTIFICATIONS = 7463;
+
+    /** Kali-style accent blue used for the prompt, status highlights and liquid-glass tint. */
+    private static final int ACCENT_KALI = 0xFF3D9BFF;
     private static final String PREFS = "terminal_pack_session";
     private static final String PREF_BATTERY_PROMPT = "battery_optimization_prompt_shown";
     private static final String PREF_ACKNOWLEDGED = "debian_environment_warning_acknowledged";
@@ -83,7 +86,6 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     private boolean forceScrollToBottom = true;
     private boolean followOutput = true;
     private boolean userDraggingOutput;
-    private boolean keyboardAutoShown;
     private String initialCommand;
 
     private final ServiceConnection connection = new ServiceConnection() {
@@ -169,7 +171,10 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         Window window = getWindow();
         window.setStatusBarColor(0xFF000000);
         window.setNavigationBarColor(0xFF000000);
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        // We apply insets ourselves so the keyboard can never yank the whole screen up:
+        // only the console shrinks, the pinned prompt bar rides on top of the keyboard.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        WindowCompat.setDecorFitsSystemWindows(window, false);
         WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(false);
         WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(false);
 
@@ -178,7 +183,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         outputView = findViewById(R.id.terminal_pack_output);
         promptView = findViewById(R.id.terminal_pack_prompt);
         statusView = findViewById(R.id.terminal_pack_status);
-        outputView.setTextColor(Color.WHITE);
+        outputView.setTextColor(0xFFE6F1FF);
         outputView.setTypeface(Typeface.MONOSPACE);
         outputView.setHorizontallyScrolling(true);
         outputView.setIncludeFontPadding(true);
@@ -186,7 +191,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             outputView.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             outputView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         }
-        promptView.setTextColor(Color.parseColor("#4CAF50"));
+        promptView.setTypeface(Typeface.MONOSPACE);
+        promptView.setTextColor(ACCENT_KALI);
         promptView.setOnLongClickListener(v -> {
             showTerminalMenu();
             return true;
@@ -196,7 +202,13 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         View terminalRoot = findViewById(R.id.terminal_pack_root);
         LinearLayout keyStrip = findViewById(R.id.terminal_pack_keys);
         ViewCompat.setOnApplyWindowInsetsListener(terminalRoot, (view, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            androidx.core.graphics.Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+            int bottomInset = imeVisible ? Math.max(ime.bottom, bars.bottom) : bars.bottom;
+            int leftInset = Math.max(bars.left, ime.left);
+            int rightInset = Math.max(bars.right, ime.right);
+            view.setPadding(leftInset, bars.top, rightInset, bottomInset);
             keyStrip.setVisibility(imeVisible ? View.VISIBLE : View.GONE);
             return insets;
         });
@@ -457,13 +469,13 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         chipsRunning = running;
         chips.removeAllViews();
         String[] labels = running ? new String[]{"■ Parar", "Colar"}
-                : new String[]{"ls -la", "cd ..", "clear", "apt update", "bot list", "npm start", "Colar"};
+                : new String[]{"ls -la", "cd ..", "clear", "pkg update", "pkg install", "apt update", "bot list", "npm start", "whoami", "Colar"};
         for (String label : labels) {
             TextView chip = new TextView(this);
             chip.setText(label);
             chip.setTextSize(12f);
             chip.setTypeface(Typeface.MONOSPACE);
-            chip.setTextColor(label.startsWith("■") ? 0xFFEF5350 : 0xFFFFFFFF);
+            chip.setTextColor(label.startsWith("■") ? 0xFFEF5350 : 0xFFE6F1FF);
             chip.setGravity(android.view.Gravity.CENTER);
             chip.setPadding(dp(14), 0, dp(14), 0);
             chip.setBackgroundResource(R.drawable.terminal_key_bg);
@@ -533,10 +545,18 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         LinearLayout secondRow = findViewById(R.id.terminal_pack_keys_row_two);
         if (firstRow == null || secondRow == null || firstRow.getChildCount() > 0) return;
         String[][] keys = {
-                {"ESC", "ESC", "1"}, {"/", "/", "1"}, {"—", "-", "1"},
+                // Row one: navigation + shell punctuation (Kali/iPhone style extras)
+                {"ESC", "ESC", "1"}, {"/", "/", "1"}, {"-", "-", "1"},
                 {"HOME", "HOME", "1"}, {"↑", "UP", "1"}, {"END", "END", "1"}, {"PGUP", "PGUP", "1"},
+                {"|", "|", "1"}, {"~", "~", "1"}, {"$", "$", "1"}, {":", ":", "1"},
+                {";", ";", "1"}, {"?", "?", "1"}, {"!", "!", "1"}, {"*", "*", "1"},
+                // Row two: modifiers + arrows + more printable keys
                 {"TAB", "TAB", "2"}, {"CTRL", "CTRL", "2"}, {"ALT", "ALT", "2"},
-                {"←", "LEFT", "2"}, {"↓", "DOWN", "2"}, {"→", "RIGHT", "2"}, {"PGDN", "PGDN", "2"}
+                {"←", "LEFT", "2"}, {"↓", "DOWN", "2"}, {"→", "RIGHT", "2"}, {"PGDN", "PGDN", "2"},
+                {"_", "_", "2"}, {"@", "@", "2"}, {".", ".", "2"}, {",", ",", "2"},
+                {"(", "(", "2"}, {")", ")", "2"}, {"[", "[", "2"}, {"]", "]", "2"},
+                {"{", "{", "2"}, {"}", "}", "2"}, {"=", "=", "2"}, {"+", "+", "2"},
+                {"\\", "\\", "2"}, {"\"", "\"", "2"}, {"'", "'", "2"}
         };
         for (String[] key : keys) {
             TextView view = new TextView(this);
@@ -544,20 +564,23 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             view.setTag(key[1]);
             view.setTextSize(13f);
             view.setBackgroundResource(R.drawable.terminal_key_bg);
-            view.setTextColor(0xFFFFFFFF);
+            view.setTextColor(0xFFE6F1FF);
             view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             view.setLetterSpacing(0.055f);
             view.setGravity(android.view.Gravity.CENTER);
             view.setClickable(true);
             view.setFocusable(true);
+            view.setMinWidth(dp(44));
+            view.setMinHeight(dp(42));
+            view.setPadding(dp(12), 0, dp(12), 0);
             LinearLayout row = "1".equals(key[2]) ? firstRow : secondRow;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-            params.setMargins(dp(2), dp(2), dp(2), dp(2));
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            params.setMargins(dp(3), dp(3), dp(3), dp(3));
             row.addView(view, params);
             view.setOnClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
-                onExtraKey(key[1]);
+                onExtraKey((String) v.getTag());
             });
             if (key[1].equals("UP") || key[1].equals("DOWN") || key[1].equals("LEFT") || key[1].equals("RIGHT")) {
                 repeatWhileHeld(view, key[1]);
@@ -589,8 +612,12 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             else outputScroll.scrollBy(0, outputScroll.getHeight() * 3 / 4);
             return;
         }
+        // Printable keys insert / send themselves.
+        boolean printable = key.length() == 1
+                && key.charAt(0) >= 0x20 && key.charAt(0) < 0x7f;
         if (commandRunning) {
             if (service == null || !service.canAcceptInput()) return;
+            if (printable) { sendTerminalInput(key); return; }
             switch (key) {
                 case "INT" -> sendTerminalInput("\u0003");
                 case "ESC" -> sendTerminalInput("\u001b");
@@ -601,7 +628,6 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
                 case "RIGHT" -> sendTerminalInput("\u001b[C");
                 case "HOME" -> sendTerminalInput("\u001b[H");
                 case "END" -> sendTerminalInput("\u001b[F");
-                case "/", "-" -> sendTerminalInput(key);
                 default -> { }
             }
             return;
@@ -610,6 +636,11 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         if (text == null) return;
         int start = Math.max(0, commandEdit.getSelectionStart());
         int end = Math.max(start, commandEdit.getSelectionEnd());
+        if (printable) {
+            text.replace(start, end, key);
+            commandEdit.setSelection(start + key.length());
+            return;
+        }
         switch (key) {
             case "INT" -> commandEdit.setText("");
             case "ESC" -> text.replace(start, end, "\u001b");
@@ -620,7 +651,6 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             case "RIGHT" -> commandEdit.setSelection(Math.min(text.length(), end + 1));
             case "UP" -> browseHistory(-1);
             case "DOWN" -> browseHistory(1);
-            case "/", "-" -> text.replace(start, end, key);
             default -> { }
         }
     }
@@ -676,24 +706,17 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             String name = path.substring(path.lastIndexOf('/') + 1);
             path = "…/" + (name.length() > 15 ? name.substring(0, 14) + "…" : name);
         }
-        String prompt = path + " $ ";
+        // Kali-style root prompt: root@xfm:~# (accented identity + path, white '#').
+        final String userHost = "root@xfm";
+        int userHostEnd = userHost.length() + 1;              // include ':'
+        int pathStart = userHostEnd;
+        int pathEnd = pathStart + path.length();
+        String prompt = userHost + ":" + path + "# ";
         SpannableStringBuilder styled = new SpannableStringBuilder(prompt);
-        int pathEnd = path.length();
-        // Termux-style: green path, white $
-        styled.setSpan(new ForegroundColorSpan(Color.parseColor("#4CAF50")), 0, pathEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        styled.setSpan(new ForegroundColorSpan(Color.WHITE), pathEnd, prompt.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        // Kali-style: accent user@host, accent path, white prompt sigil.
+        styled.setSpan(new ForegroundColorSpan(ACCENT_KALI), 0, pathEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(Color.WHITE), pathEnd, prompt.length() - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         promptView.setText(styled);
-    }
-
-    private void showKeyboardWhenReady() {
-        if (keyboardAutoShown || commandEdit == null || !shellReady) return;
-        keyboardAutoShown = true;
-        commandEdit.requestFocus();
-        commandEdit.postDelayed(() -> {
-            if (isFinishing() || !hasWindowFocus()) return;
-            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            if (imm != null) imm.showSoftInput(commandEdit, InputMethodManager.SHOW_IMPLICIT);
-        }, 300L);
     }
 
     private void refreshModifierLabels() {
@@ -902,13 +925,24 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         if (follow) {
             scrollToEndAfterLayout();
         } else {
-            // Restore after the new text has been measured; posting immediately after
-            // setText can run before the scroll range is updated and cause a jump to top.
-            outputScroll.post(() -> outputScroll.post(() -> {
-                int maxY = Math.max(0, outputScroll.getChildAt(0).getHeight() - outputScroll.getHeight());
-                outputScroll.scrollTo(0, Math.min(previousY, maxY));
-            }));
+            restoreScrollAfterLayout(previousY);
         }
+    }
+
+    /** Restores a scroll offset once the re-rendered transcript has been measured; never jumps to top. */
+    private void restoreScrollAfterLayout(int targetY) {
+        outputScroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                outputScroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                View content = outputScroll.getChildAt(0);
+                if (content != null) {
+                    int maxY = Math.max(0, content.getHeight() - outputScroll.getHeight());
+                    outputScroll.scrollTo(0, Math.min(targetY, maxY));
+                }
+                return true;
+            }
+        });
+        outputScroll.invalidate();
     }
 
     /** Scrolls before the next frame is drawn. Unlike fullScroll() it never moves keyboard focus. */
@@ -1047,7 +1081,6 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             }
         }
         updateControls();
-        showKeyboardWhenReady();
     }
 
     @Override

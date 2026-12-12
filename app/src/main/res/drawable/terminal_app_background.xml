@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deep-space black with a faint Kali-blue sheen at the top. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#FF03060D"
+                android:centerColor="#FF05080F"
+                android:endColor="#FF000000"/>
+        </shape>
+    </item>
+    <item
+        android:top="0dp"
+        android:left="0dp"
+        android:right="0dp"
+        android:bottom="420dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#29367BF0"
+                android:endColor="#00367BF0"/>
+        </shape>
+    </item>
+</layer-list>
