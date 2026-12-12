@@ -56,7 +56,9 @@ jobs:
       - name: Prepare release asset
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/full/release/app-full-release.apk \
+          apk_path="$(find app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+          test -n "$apk_path"
+          cp "$apk_path" \
             "release-assets/X-File-Manager-${GITHUB_REF_NAME#v}-full-release.apk"
 
       - name: Upload APK to GitHub release
