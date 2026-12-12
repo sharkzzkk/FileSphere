@@ -5,7 +5,7 @@ plugins {
 apply from: rootProject.file('gradle/optional-codecs.gradle')
 
 android {
-    compileSdk 36
+    compileSdk 37
     lint {
         // Release lintVital runs ~2.5m across library dependencies; keep regular APK builds fast.
         checkReleaseBuilds = false
@@ -19,8 +19,8 @@ android {
         // Android blocks execve from writable app home for targetSdk >= 29.
         targetSdk 28
         multiDexEnabled true
-        versionCode 12
-        versionName "0.12"
+        versionCode 13
+        versionName "0.12.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
