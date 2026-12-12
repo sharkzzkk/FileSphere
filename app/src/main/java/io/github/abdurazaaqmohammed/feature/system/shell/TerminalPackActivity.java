@@ -208,16 +208,19 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         ViewCompat.setOnApplyWindowInsetsListener(terminalRoot, (view, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             androidx.core.graphics.Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > dp(80);
             int bottomInset = imeVisible ? Math.max(ime.bottom, bars.bottom) : bars.bottom;
             int leftInset = Math.max(bars.left, ime.left);
             int rightInset = Math.max(bars.right, ime.right);
             view.setPadding(leftInset, bars.top, rightInset, bottomInset);
-            // Termux-like: extra keys only with keyboard; chips only when keyboard is closed
+            // Termux-like: extra keys with keyboard; chips only when keyboard closed
             keyStrip.setVisibility(imeVisible ? View.VISIBLE : View.GONE);
             View chipsScroll = findViewById(R.id.terminal_pack_chips_scroll);
             if (chipsScroll != null) {
                 chipsScroll.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
+            }
+            if (imeVisible && followOutput) {
+                view.post(this::scrollToEndAfterLayout);
             }
             return insets;
         });
@@ -552,8 +555,11 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     private void createKeyStrip() {
         LinearLayout firstRow = findViewById(R.id.terminal_pack_keys_row_one);
         LinearLayout secondRow = findViewById(R.id.terminal_pack_keys_row_two);
-        if (firstRow == null || secondRow == null || firstRow.getChildCount() > 0) return;
-        // Classic Termux extra-keys (two fixed rows, equal-width keys)
+        if (firstRow == null || secondRow == null) return;
+        firstRow.removeAllViews();
+        secondRow.removeAllViews();
+        keyViews.clear();
+        // Classic Termux extra-keys (full-width equal cells)
         String[][] keys = {
                 {"ESC", "ESC", "1"}, {"TAB", "TAB", "1"}, {"CTRL", "CTRL", "1"}, {"ALT", "ALT", "1"},
                 {"-", "-", "1"}, {"/", "/", "1"}, {"|", "|", "1"},
@@ -568,15 +574,14 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             view.setBackgroundResource(R.drawable.terminal_key_bg);
             view.setTextColor(0xFFDDDDDD);
             view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            view.setLetterSpacing(0.02f);
             view.setGravity(android.view.Gravity.CENTER);
             view.setClickable(true);
             view.setFocusable(true);
-            view.setMinHeight(dp(38));
+            view.setMinHeight(dp(40));
             LinearLayout row = "1".equals(key[2]) ? firstRow : secondRow;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-            params.setMargins(dp(1), dp(1), dp(1), dp(1));
+            params.setMargins(dp(2), dp(2), dp(2), dp(2));
             row.addView(view, params);
             view.setOnClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
