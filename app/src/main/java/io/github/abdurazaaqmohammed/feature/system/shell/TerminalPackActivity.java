@@ -53,8 +53,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     public static final String EXTRA_INITIAL_COMMAND = "terminal_initial_command";
     private static final int REQUEST_NOTIFICATIONS = 7463;
 
-    /** Kali-style accent blue used for the prompt, status highlights and liquid-glass tint. */
-    private static final int ACCENT_KALI = 0xFFFFFFFF;
+    /** Termux-style accent (green) used for the prompt sigil. */
+    private static final int ACCENT_TERMUX = 0xFF00FF00;
     private static final String PREFS = "terminal_pack_session";
     private static final String PREF_BATTERY_PROMPT = "battery_optimization_prompt_shown";
     private static final String PREF_ACKNOWLEDGED = "debian_environment_warning_acknowledged";
@@ -196,7 +196,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             outputView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         }
         promptView.setTypeface(Typeface.MONOSPACE);
-        promptView.setTextColor(Color.WHITE);
+        promptView.setTextColor(0xFF00FF00);
         promptView.setOnLongClickListener(v -> {
             showTerminalMenu();
             return true;
@@ -705,21 +705,18 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         if ("/root".equals(cwd)) path = "~";
         else if (cwd.startsWith("/root/")) path = "~" + cwd.substring("/root".length());
         else path = cwd;
-        // A long path would squeeze the input off screen; the header already shows it in full.
+        // Keep path short so the input field stays usable on small screens.
         if (path.length() > 18) {
             String name = path.substring(path.lastIndexOf('/') + 1);
             path = "…/" + (name.length() > 15 ? name.substring(0, 14) + "…" : name);
         }
-        // Kali-style root prompt: root@xfm:~# (accented identity + path, white '#').
+        // Termux-style prompt: user@host:path$  (green $ like classic Termux)
         final String userHost = "root@xfm";
-        int userHostEnd = userHost.length() + 1;              // include ':'
-        int pathStart = userHostEnd;
-        int pathEnd = pathStart + path.length();
-        String prompt = userHost + ":" + path + "# ";
+        String prompt = userHost + ":" + path + "$ ";
         SpannableStringBuilder styled = new SpannableStringBuilder(prompt);
-        // Kali-style: accent user@host, accent path, white prompt sigil.
-        styled.setSpan(new ForegroundColorSpan(Color.WHITE), 0, pathEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        styled.setSpan(new ForegroundColorSpan(Color.WHITE), pathEnd, prompt.length() - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int dollar = prompt.length() - 2; // position of '$'
+        styled.setSpan(new ForegroundColorSpan(0xFFAAAAAA), 0, dollar, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(0xFF00FF00), dollar, prompt.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         promptView.setText(styled);
     }
 
