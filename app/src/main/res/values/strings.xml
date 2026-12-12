@@ -1096,7 +1096,7 @@ Layout Inspector
     <string name="apk_compiler_zip_only">Please select a .zip file.</string>
     <string name="apk_compiler_zip_loaded">Project ZIP extracted.</string>
     <string name="apk_compiler_zip_failed">Could not extract project ZIP.</string>
-    <string name="apk_compiler_gradle_project">Gradle source ZIP detected. This compiler currently builds decompiled APK projects; Gradle projects need an Android SDK/Gradle environment before compilation.</string>
+    <string name="apk_compiler_gradle_project">Projeto Gradle/Android Studio detectado. O XFM vai tentar compilar no aparelho (projetos Java simples; pode baixar ferramentas na primeira vez).</string>
     <string name="sidebar_layout_inspector">Layout Inspector</string>
     <string name="sidebar_logcat">Logcat</string>
     <string name="logcat_subtitle">View system log output</string>

@@ -136,7 +136,8 @@ public class ApkCompilerActivity extends BaseActivity {
             folderPathTv.setText(projectDir.getAbsolutePath());
             if (isGradleSourceProject(projectDir)) {
                 statusTv.setText(R.string.apk_compiler_gradle_project);
-                buildBtn.setEnabled(false);
+                // Allow build: we attempt on-device Gradle-source compilation for simple projects.
+                buildBtn.setEnabled(true);
             } else if (!isLikelyProject(projectDir)) {
                 statusTv.setText(R.string.apk_compiler_not_project);
                 buildBtn.setEnabled(false);
@@ -160,6 +161,7 @@ public class ApkCompilerActivity extends BaseActivity {
 
     private boolean isLikelyProject(File dir) {
         if (dir == null || !dir.isDirectory()) return false;
+        if (isGradleSourceProject(dir)) return true;
         File manifest = new File(dir, "AndroidManifest.xml");
         if (!manifest.isFile()) return false;
         // common decompiled layouts
@@ -300,7 +302,7 @@ public class ApkCompilerActivity extends BaseActivity {
             return;
         }
         if (isGradleSourceProject(projectDir)) {
-            Toast.makeText(this, R.string.apk_compiler_gradle_project, Toast.LENGTH_LONG).show();
+            startGradleBuild();
             return;
         }
         File manifest = new File(projectDir, "AndroidManifest.xml");
@@ -371,6 +373,58 @@ public class ApkCompilerActivity extends BaseActivity {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    private void startGradleBuild() {
+        final File dir = projectDir;
+        if (dir == null) return;
+        final boolean sign = autoSignCb.isChecked();
+        ProgressManager pm = new ProgressManager(this, true).show();
+        statusTv.setText(getString(R.string.apk_compiler_building, dir.getName()));
+        buildBtn.setEnabled(false);
+        AppExecutors.io().execute(() -> {
+            try {
+                APKLogger logger = pm.getLogger();
+                GradleProjectCompiler compiler = new GradleProjectCompiler(getApplicationContext(), dir, logger, msg -> {
+                    AppExecutors.runOnUiIfAlive(this, () -> statusTv.setText(msg));
+                });
+                GradleProjectCompiler.Result result = compiler.build();
+                File out = result.apk;
+                if (sign) {
+                    final File[] signed = new File[]{out};
+                    final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+                    final Exception[] signErr = new Exception[1];
+                    AppExecutors.runOnUiIfAlive(this, () -> SignWrapper.requireAuth(this, sw -> {
+                        AppExecutors.io().execute(() -> {
+                            try {
+                                logger.logMessage(getString(R.string.signing, signed[0].getName()));
+                                sw.signApk(signed[0]);
+                            } catch (Exception e) { signErr[0] = e; }
+                            finally { latch.countDown(); }
+                        });
+                    }, () -> { signErr[0] = new IOException("Assinatura cancelada."); latch.countDown(); }));
+                    latch.await();
+                    if (signErr[0] != null) throw signErr[0];
+                }
+                logger.close();
+                File finalOut = out;
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(this, () -> {
+                    buildBtn.setEnabled(true);
+                    outputApk = finalOut;
+                    statusTv.setText(getString(R.string.apk_compiler_success, finalOut.getName()));
+                    updateProjectUi();
+                    Extensions.showMessage(this, getString(R.string.apk_compiler_success, finalOut.getName()));
+                });
+            } catch (Exception e) {
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(this, () -> {
+                    buildBtn.setEnabled(true);
+                    statusTv.setText(R.string.apk_compiler_failed);
+                    new ErrorUtil(this).showError(e);
+                });
+            }
+        });
     }
 
     private void runBuild(BuildOptions bo, boolean sign) {

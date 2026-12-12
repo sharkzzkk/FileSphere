@@ -138,18 +138,97 @@ final class TerminalNodeBootstrap {
                   cat > /usr/local/bin/xfm-apt-repair <<'XFM_APT_REPAIR'
 #!/bin/bash
 export DEBIAN_FRONTEND=noninteractive
+export APT_LISTCHANGES_FRONTEND=none
+export NEEDRESTART_MODE=a
+mkdir -p /etc/dpkg/dpkg.cfg.d 2>/dev/null || true
+# PRoot/Android storage can fail fsync/ownership operations; keep dpkg tolerant.
+printf 'force-unsafe-io\nforce-confdef\nforce-confold\n' > /etc/dpkg/dpkg.cfg.d/99-xfm-proot 2>/dev/null || true
+
+xfm_apt_fix_owners() {
+  # Under some PRoot translations dpkg reports ownership errors on extracted .dpkg-new files.
+  # When running as proot -0 the files are already owned by the current user namespace.
+  local pkg
+  for pkg in "$@"; do
+    [ -n "$pkg" ] || continue
+    /usr/bin/dpkg --configure --force-confdef --force-confold "$pkg" 2>/dev/null || true
+  done
+}
+
+echo '[APT repair] Auditing broken packages...'
+/usr/bin/dpkg --audit || true
+
 echo '[APT repair] Finishing unpacked packages...'
-/usr/bin/dpkg --configure -a
+/usr/bin/dpkg --configure -a --force-confdef --force-confold
 dpkg_status=$?
 if [ "$dpkg_status" -ne 0 ]; then
-  echo "[APT repair] dpkg configure returned $dpkg_status; continuing with dependency repair."
+  echo "[APT repair] dpkg configure returned $dpkg_status; continuing."
 fi
-echo '[APT repair] Resolving broken dependencies with Debian internal solver...'
-/usr/bin/apt-get -o APT::Solver=internal --fix-broken install -y || {
-  status=$?
-  echo "[APT repair] Failed (exit $status); run xfm-apt-doctor and inspect candidate versions/repositories."
+
+echo '[APT repair] Resolving broken dependencies (internal solver)...'
+/usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite --fix-broken install -y
+status=$?
+if [ "$status" -eq 0 ]; then
+  echo '[APT repair] OK.'
+  exit 0
+fi
+
+echo "[APT repair] First repair attempt failed (exit $status). Retrying with safer dpkg options..."
+# Retry after clearing stale dpkg updates/temp files that confuse repeated unpack attempts.
+find /var/lib/dpkg/updates -type f -delete 2>/dev/null || true
+find /var/cache/apt/archives/partial -type f -delete 2>/dev/null || true
+/usr/bin/dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
+/usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite --fix-broken install -y
+status=$?
+if [ "$status" -eq 0 ]; then
+  echo '[APT repair] OK after retry.'
+  exit 0
+fi
+
+echo "[APT repair] Retry failed (exit $status). Attempting manual recovery for ownership/lchown unpack errors..."
+# Common PRoot failure: dpkg cannot lchown extracted .dpkg-new files.
+# Recover by extracting package payloads directly, then configuring.
+broken_pkgs=$(/usr/bin/dpkg --audit 2>/dev/null | awk '/^Package /{print $2} /is unpacked but not configured/{print $1}' | sort -u)
+if [ -n "$broken_pkgs" ]; then
+  for pkg in $broken_pkgs; do
+    deb=""
+    # try to locate cached .deb
+    deb=$(ls -1t /var/cache/apt/archives/${pkg}_*.deb 2>/dev/null | head -1)
+    if [ -z "$deb" ]; then
+      deb=$(apt-cache show "$pkg" 2>/dev/null | awk -F': ' '/^Filename:/{print "/var/cache/apt/archives/"$2; exit}' | xargs -r basename 2>/dev/null)
+      [ -n "$deb" ] && deb="/var/cache/apt/archives/$deb"
+    fi
+    if [ -n "$deb" ] && [ -f "$deb" ]; then
+      echo "[APT repair] Re-extracting $pkg from $(basename "$deb")..."
+      dpkg-deb -x "$deb" / 2>/dev/null || true
+      # ensure control files exist/configure can run
+      mkdir -p /var/lib/dpkg/info 2>/dev/null || true
+      dpkg-deb -e "$deb" "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
+      if [ -d "/var/lib/dpkg/tmp.$pkg" ]; then
+        for f in "/var/lib/dpkg/tmp.$pkg"/*; do
+          [ -f "$f" ] || continue
+          base=$(basename "$f")
+          cp -f "$f" "/var/lib/dpkg/info/${pkg}.${base}" 2>/dev/null || true
+        done
+        rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
+      fi
+      # mark as unpacked if not already known
+      if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+        echo "[APT repair] Warning: $pkg not registered in dpkg status."
+      fi
+    fi
+  done
+fi
+find /usr/bin /usr/sbin /usr/lib /usr/share -name '*.dpkg-new' -delete 2>/dev/null || true
+/usr/bin/dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
+/usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite --fix-broken install -y
+status=$?
+if [ "$status" -ne 0 ]; then
+  echo "[APT repair] Failed (exit $status)."
+  echo "[APT repair] Run: xfm-apt-doctor"
+  echo "[APT repair] Then try: xfm-apt-force-configure"
   exit "$status"
-}
+fi
+echo '[APT repair] OK after manual recovery.'
 XFM_APT_REPAIR
                   chmod 0755 /usr/local/bin/xfm-apt-repair
                   cat > /usr/local/bin/apt-get <<'XFM_APT_GET'
@@ -157,12 +236,16 @@ XFM_APT_REPAIR
 repair=0
 for arg in "$@"; do
   case "$arg" in
-    install|upgrade|dist-upgrade|full-upgrade|--fix-broken) repair=1 ;;
+    install|upgrade|dist-upgrade|full-upgrade|--fix-broken|remove|purge|autoremove) repair=1 ;;
   esac
 done
 if [ "$repair" -eq 1 ]; then
   export DEBIAN_FRONTEND=noninteractive
+  export APT_LISTCHANGES_FRONTEND=none
+  mkdir -p /etc/dpkg/dpkg.cfg.d 2>/dev/null || true
+  printf 'force-unsafe-io\nforce-confdef\nforce-confold\n' > /etc/dpkg/dpkg.cfg.d/99-xfm-proot 2>/dev/null || true
   /usr/local/bin/xfm-apt-repair || exit $?
+  exec /usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite "$@"
 fi
 exec /usr/bin/apt-get -o APT::Solver=internal "$@"
 XFM_APT_GET
@@ -172,33 +255,64 @@ XFM_APT_GET
 repair=0
 for arg in "$@"; do
   case "$arg" in
-    install|upgrade|dist-upgrade|full-upgrade|--fix-broken) repair=1 ;;
+    install|upgrade|dist-upgrade|full-upgrade|--fix-broken|remove|purge|autoremove) repair=1 ;;
   esac
 done
 if [ "$repair" -eq 1 ]; then
   export DEBIAN_FRONTEND=noninteractive
+  export APT_LISTCHANGES_FRONTEND=none
+  mkdir -p /etc/dpkg/dpkg.cfg.d 2>/dev/null || true
+  printf 'force-unsafe-io\nforce-confdef\nforce-confold\n' > /etc/dpkg/dpkg.cfg.d/99-xfm-proot 2>/dev/null || true
   /usr/local/bin/xfm-apt-repair || exit $?
+  exec /usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite "$@"
 fi
 exec /usr/bin/apt-get -o APT::Solver=internal "$@"
 XFM_APT
                   chmod 0755 /usr/local/bin/apt
+                  cat > /usr/local/bin/xfm-apt-force-configure <<'XFM_APT_FORCE'
+#!/bin/bash
+export DEBIAN_FRONTEND=noninteractive
+mkdir -p /etc/dpkg/dpkg.cfg.d 2>/dev/null || true
+printf 'force-unsafe-io\nforce-confdef\nforce-confold\n' > /etc/dpkg/dpkg.cfg.d/99-xfm-proot 2>/dev/null || true
+echo '[APT force] Cleaning partial dpkg/apt state...'
+find /var/lib/dpkg/updates -type f -delete 2>/dev/null || true
+find /var/cache/apt/archives/partial -type f -delete 2>/dev/null || true
+# Remove stale .dpkg-new temp files that can trigger ownership errors under PRoot.
+find /usr/bin /usr/sbin /usr/lib /usr/share -name '*.dpkg-new' -delete 2>/dev/null || true
+echo '[APT force] Configuring packages...'
+dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
+echo '[APT force] Retrying broken dependency repair...'
+apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite --fix-broken install -y
+status=$?
+echo "[APT force] exit=$status"
+exit $status
+XFM_APT_FORCE
+                  chmod 0755 /usr/local/bin/xfm-apt-force-configure
                   cat > /usr/local/bin/xfm-apt-doctor <<'XFM_APT_DOCTOR'
 #!/bin/bash
 set +e
 echo '=== Debian release / architecture ==='
-cat /etc/os-release
-dpkg --print-architecture
-dpkg --print-foreign-architectures
+cat /etc/os-release 2>/dev/null || true
+dpkg --print-architecture 2>/dev/null || true
+dpkg --print-foreign-architectures 2>/dev/null || true
+echo '=== proot ==='
+echo "proot_link2symlink=${PROOT_L2S_DIR:+set}"
+echo "proot_tmp=${PROOT_TMP_DIR:-unset}"
 echo '=== dpkg audit ==='
-dpkg --audit
+dpkg --audit 2>&1 || true
 echo '=== held packages ==='
-apt-mark showhold
+apt-mark showhold 2>&1 || true
+echo '=== broken status (first 60 lines) ==='
+dpkg -l | awk '$1 ~ /^[a-z][a-z]$/ && $1 != "ii" {print}' | head -60
 echo '=== apt sources ==='
-grep -RhsE '^[[:space:]]*(deb |URIs:|Suites:|Components:|Architectures:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null
+grep -RhsE '^[[:space:]]*(deb |URIs:|Suites:|Components:|Architectures:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true
 echo '=== candidates ==='
-apt-cache policy perl perl-base dpkg-dev ffmpeg libavcodec61 procps
+apt-cache policy perl perl-base dpkg-dev ffmpeg libavcodec61 procps 2>&1 || true
 echo '=== repair simulation (internal solver) ==='
-apt-get -s -o APT::Solver=internal --fix-broken install
+apt-get -s -o APT::Solver=internal --fix-broken install 2>&1 | tail -120
+echo '=== recent dpkg updates / partial ==='
+ls -la /var/lib/dpkg/updates 2>/dev/null | tail -20
+ls -la /var/cache/apt/archives/partial 2>/dev/null | tail -20
 XFM_APT_DOCTOR
                   chmod 0755 /usr/local/bin/xfm-apt-doctor
                   cat > /usr/local/bin/pip <<'XFM_PIP'
@@ -262,6 +376,9 @@ XFM_DOCTOR
                 }
                 xfm-apt-repair() {
                   /usr/local/bin/xfm-apt-repair
+                }
+                xfm-apt-force-configure() {
+                  /usr/local/bin/xfm-apt-force-configure
                 }
                 xfm-pip-doctor() {
                   /usr/local/bin/xfm-pip-doctor
