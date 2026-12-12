@@ -3,11 +3,8 @@
 # restarts them after crashes and keeps rotating logs. Installed by the app.
 set -u
 
-# Persistent bot data lives beside the user's bot projects on shared storage.
-# XFM_BOT_HOME remains an override for tests/advanced users.
-BOT_ROOT="${XFM_BOT_ROOT:-/storage/emulated/0/bot}"
-BOT_HOME="${XFM_BOT_HOME:-$BOT_ROOT/database}"
-LEGACY_MIGRATION_MARKER="$BOT_HOME/.migration_from_shark_done"
+# Single persistent location for every bot state, command, session and log.
+BOT_HOME="/storage/emulated/0/bot/database"
 MAX_LOG_BYTES=$((5 * 1024 * 1024))
 KEEP_LOG_BYTES=$((512 * 1024))
 MAX_FAST_CRASHES=8
@@ -316,30 +313,8 @@ cmd_halt() {
   return 0
 }
 
-migrate_legacy_data() {
-  [ -f "$LEGACY_MIGRATION_MARKER" ] && return 0
-  mkdir -p "$BOT_HOME" 2>/dev/null || return 0
-
-  # Copy, rather than remove, old state: an interrupted first run must never
-  # destroy bot sessions, credentials, commands or logs.
-  local legacy source
-  for legacy in \
-    "${XFM_LEGACY_SHARK_HOME:-/storage/emulated/0/.shark}" \
-    "$BOT_ROOT/.shark" \
-    "/root/.shark" \
-    "/root/.xfm/bots"; do
-    [ -d "$legacy" ] || continue
-    [ "$(readlink -f "$legacy" 2>/dev/null || printf '%s' "$legacy")" = \
-      "$(readlink -f "$BOT_HOME" 2>/dev/null || printf '%s' "$BOT_HOME")" ] && continue
-    cp -a "$legacy"/. "$BOT_HOME"/ 2>/dev/null || \
-      printf '[bot] aviso: não foi possível migrar %s\n' "$legacy" >&2
-  done
-  touch "$LEGACY_MIGRATION_MARKER" 2>/dev/null || true
-}
-
-mkdir -p "$BOT_ROOT" "$BOT_HOME" 2>/dev/null || \
-  die "não foi possível criar $BOT_HOME; conceda acesso ao armazenamento"
-migrate_legacy_data
+mkdir -p "/storage/emulated/0/bot" "$BOT_HOME" 2>/dev/null || \
+  die "não foi possível criar /storage/emulated/0/bot/database; conceda acesso ao armazenamento"
 action="${1-list}"
 [ $# -gt 0 ] && shift
 case "$action" in

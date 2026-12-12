@@ -89,7 +89,7 @@ bot restart meubot
 bot stop meubot        # para e desliga o reinício automático
 ```
 
-Os dados persistentes ficam na pasta pública `/storage/emulated/0/bot/database`. Na primeira execução, o supervisor copia automaticamente os dados antigos de `.shark`, `/root/.shark` e `/root/.xfm/bots` sem apagar a origem. Assim sessões, comandos e logs existentes continuam disponíveis.
+Os dados persistentes ficam exclusivamente na pasta pública `/storage/emulated/0/bot/database`.
 
 Outro comando pode ser informado depois do nome: `bot start meubot node index.js` ou `bot start api "npm run prod"`. O bot roda com stdin vazio; por isso, faça o pareamento ou qualquer passo que peça digitação com `npm start` em primeiro plano antes de usar `bot start`.
 
