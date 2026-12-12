@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    XFM Terminal — Termux-style interface (v2)
+    XFM Terminal — Termux-like typing layout
 
-    Structure matches Termux when typing:
-      [ top bar ]
-      [ console transcript  — fills remaining space ]
-      [ bottom chrome — sticks above soft keyboard ]
-          prompt + input
-          extra keys (2 rows, classic Termux)
-    Chips are hidden while the keyboard is open to avoid the broken gap.
-    All view IDs used by TerminalPackActivity are preserved.
+    [ top bar ]
+    [ console — transcript pinned to BOTTOM so cursor sits near input ]
+    [ bottom chrome, always above soft keyboard ]
+        prompt + EditText
+        extra keys (2 full-width rows)
+    Chips only when keyboard is closed.
 -->
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/terminal_pack_root"
@@ -117,14 +115,14 @@
             android:visibility="gone"/>
     </LinearLayout>
 
-    <!-- CONSOLE — takes all free space -->
+    <!-- CONSOLE: transcript sticks to bottom (Termux feel) -->
     <FrameLayout
         android:id="@+id/terminal_pack_console"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:background="#000000"
-        android:minHeight="80dp">
+        android:minHeight="48dp">
 
         <TextView
             android:id="@+id/terminal_pack_banner"
@@ -136,7 +134,7 @@
             android:includeFontPadding="false"
             android:textColor="#FFFFFF"
             android:textSize="11sp"
-            android:alpha="0.08"
+            android:alpha="0.06"
             android:padding="8dp"
             android:visibility="gone"/>
 
@@ -150,16 +148,18 @@
             android:overScrollMode="never"
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
             android:scrollbars="vertical"
             android:background="@android:color/transparent">
 
+            <!-- gravity bottom: when few lines, they sit near the input -->
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/terminal_pack_transcript"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
+                android:gravity="bottom"
                 android:paddingBottom="2dp">
 
                 <TextView
@@ -172,7 +172,7 @@
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:lineSpacingExtra="0dp"
-                    android:gravity="top|start"
+                    android:gravity="bottom|start"
                     android:textIsSelectable="true"/>
             </androidx.appcompat.widget.LinearLayoutCompat>
         </androidx.core.widget.NestedScrollView>
@@ -182,7 +182,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_gravity="bottom|end"
-            android:layout_margin="10dp"
+            android:layout_margin="8dp"
             android:gravity="center"
             android:text="↓"
             android:contentDescription="Ir para o fim"
@@ -193,7 +193,7 @@
             android:visibility="gone"/>
     </FrameLayout>
 
-    <!-- BOTTOM CHROME — always above keyboard (prompt + chips + extra keys) -->
+    <!-- BOTTOM CHROME: input + keys, glued above keyboard -->
     <LinearLayout
         android:id="@+id/terminal_pack_bottom_chrome"
         android:layout_width="match_parent"
@@ -201,19 +201,19 @@
         android:orientation="vertical"
         android:background="#000000">
 
-        <!-- Prompt + input (Termux-like last line) -->
+        <!-- Input row -->
         <LinearLayout
             android:id="@+id/terminal_pack_prompt_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:minHeight="40dp"
-            android:paddingStart="6dp"
+            android:minHeight="44dp"
+            android:paddingStart="8dp"
             android:paddingEnd="4dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:background="#000000">
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:background="#0A0A0A">
 
             <TextView
                 android:id="@+id/terminal_pack_prompt"
@@ -224,7 +224,7 @@
                 android:text="$ "
                 android:textColor="#00FF00"
                 android:textStyle="bold"
-                android:textSize="13sp"/>
+                android:textSize="14sp"/>
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/terminal_pack_command"
@@ -237,8 +237,8 @@
                 android:textColor="#FFFFFF"
                 android:textColorHint="#555555"
                 android:textCursorDrawable="@drawable/terminal_cursor"
-                android:textSize="13sp"
-                android:minHeight="28dp"
+                android:textSize="14sp"
+                android:minHeight="32dp"
                 android:padding="0dp"
                 android:singleLine="true"
                 android:imeOptions="actionSend|flagNoExtractUi"
@@ -247,8 +247,8 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/terminal_pack_run"
                 style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:insetTop="0dp"
@@ -256,11 +256,11 @@
                 android:padding="0dp"
                 android:text="⏎"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textSize="16sp"
                 android:contentDescription="@string/terminal_pack_run"/>
         </LinearLayout>
 
-        <!-- Chips — only when keyboard is closed (Activity toggles visibility) -->
+        <!-- Chips: hidden while keyboard open (Activity) -->
         <HorizontalScrollView
             android:id="@+id/terminal_pack_chips_scroll"
             android:layout_width="match_parent"
@@ -278,37 +278,34 @@
                 android:gravity="center_vertical"/>
         </HorizontalScrollView>
 
-        <!-- Extra keys — Termux style, shown with keyboard -->
+        <!-- Extra keys: 2 equal rows, full width like Termux -->
         <LinearLayout
             android:id="@+id/terminal_pack_keys"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="1dp"
-            android:paddingEnd="1dp"
-            android:paddingTop="1dp"
-            android:paddingBottom="1dp"
+            android:padding="2dp"
             android:background="#1A1A1A"
             android:visibility="gone">
 
             <LinearLayout
                 android:id="@+id/terminal_pack_keys_row_one"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
+                android:layout_height="42dp"
                 android:orientation="horizontal"
-                android:gravity="center"/>
+                android:gravity="center_vertical"/>
 
             <LinearLayout
                 android:id="@+id/terminal_pack_keys_row_two"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
+                android:layout_height="42dp"
                 android:orientation="horizontal"
-                android:gravity="center"
-                android:layout_marginTop="1dp"/>
+                android:gravity="center_vertical"
+                android:layout_marginTop="2dp"/>
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Hidden functional buttons kept for menu / legacy callers. -->
+    <!-- Hidden legacy buttons -->
     <LinearLayout
         android:id="@+id/terminal_pack_hidden_actions"
         android:layout_width="0dp"
