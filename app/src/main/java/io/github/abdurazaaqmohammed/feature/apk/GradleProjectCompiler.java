@@ -40,8 +40,10 @@ public final class GradleProjectCompiler {
     public interface Progress { void onMessage(String message); }
     public static final class Result { public final File apk; Result(File apk){this.apk=apk;} }
 
-    private static final String ANDROID_JAR_URL =
-            "https://dl.google.com/android/maven2/com/google/android/android/34/android-34.jar";
+    private static final String[] ANDROID_JAR_URLS = {
+            "https://raw.githubusercontent.com/Sable/android-platforms/master/android-34/android.jar",
+            "https://raw.githubusercontent.com/Sable/android-platforms/master/android-33/android.jar"
+    };
     private static final String ECJ_URL =
             "https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.26.0/ecj-3.26.0.jar";
     private static final String R8_URL =
@@ -81,7 +83,10 @@ public final class GradleProjectCompiler {
 
         File toolsDir = new File(context.getNoBackupFilesDir(), "android-build-tools");
         mkdirs(toolsDir);
-        File androidJar = ensureTool(new File(toolsDir, "android-34.jar"), ANDROID_JAR_URL, "android.jar (API 34)");
+        File androidJar = new File(toolsDir, "android-34.jar");
+        if (!(androidJar.isFile() && androidJar.length() > 1024)) {
+            androidJar = ensureTool(androidJar, ANDROID_JAR_URLS, "android.jar (API 34)");
+        }
         File ecj = ensureTool(new File(toolsDir, "ecj-3.26.0.jar"), ECJ_URL, "ECJ compiler");
         File d8 = ensureTool(new File(toolsDir, "r8-8.3.37.jar"), R8_URL, "D8/R8 dexer");
         File aapt2 = ensureAapt2();
@@ -284,18 +289,34 @@ public final class GradleProjectCompiler {
     }
 
     private File ensureTool(File dest, String url, String label) throws Exception {
+        return ensureTool(dest, new String[]{url}, label);
+    }
+
+    private File ensureTool(File dest, String[] urls, String label) throws Exception {
         if (dest.isFile() && dest.length() > 1024) return dest;
-        log("Baixando " + label + "...");
         File tmp = new File(dest.getParentFile(), dest.getName() + ".tmp");
-        download(url, tmp);
-        if (tmp.length() < 1024) throw new IOException("Download inválido: " + label);
-        if (dest.exists() && !dest.delete()) { /* ignore */ }
-        if (!tmp.renameTo(dest)) {
-            copyFile(tmp, dest);
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
+        IOException last = null;
+        for (String url : urls) {
+            try {
+                log("Baixando " + label + "...");
+                download(url, tmp);
+                if (tmp.length() < 1024) throw new IOException("Download inválido: " + label);
+                // basic zip/jar sanity
+                if (dest.getName().endsWith(".jar")) {
+                    try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(tmp)) { /* ok */ }
+                }
+                if (dest.exists() && !dest.delete()) { /* ignore */ }
+                if (!tmp.renameTo(dest)) { copyFile(tmp, dest); //noinspection ResultOfMethodCallIgnored
+                    tmp.delete(); }
+                return dest;
+            } catch (IOException e) {
+                last = e;
+                log("Falha baixando " + label + ": " + e.getMessage());
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
         }
-        return dest;
+        throw last != null ? last : new IOException("Falha ao baixar " + label);
     }
 
     private void download(String url, File out) throws Exception {

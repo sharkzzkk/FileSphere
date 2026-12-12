@@ -185,23 +185,28 @@ if [ "$status" -eq 0 ]; then
 fi
 
 echo "[APT repair] Retry failed (exit $status). Attempting manual recovery for ownership/lchown unpack errors..."
-# Common PRoot failure: dpkg cannot lchown extracted .dpkg-new files.
+# Common PRoot failure: dpkg cannot lchown extracted .dpkg-new files during unpack.
 # Recover by extracting package payloads directly, then configuring.
 broken_pkgs=$(/usr/bin/dpkg --audit 2>/dev/null | awk '/^Package /{print $2} /is unpacked but not configured/{print $1}' | sort -u)
-if [ -n "$broken_pkgs" ]; then
-  for pkg in $broken_pkgs; do
+# Also include packages that apt says it will install to satisfy broken deps.
+plan_pkgs=$(/usr/bin/apt-get -s -o APT::Solver=internal --fix-broken install 2>/dev/null | awk '/^Inst /{print $2}' | sort -u)
+all_pkgs=$(printf '%s\n%s\n' "$broken_pkgs" "$plan_pkgs" | sed '/^$/d' | sort -u)
+if [ -n "$all_pkgs" ]; then
+  for pkg in $all_pkgs; do
     deb=""
-    # try to locate cached .deb
     deb=$(ls -1t /var/cache/apt/archives/${pkg}_*.deb 2>/dev/null | head -1)
     if [ -z "$deb" ]; then
-      deb=$(apt-cache show "$pkg" 2>/dev/null | awk -F': ' '/^Filename:/{print "/var/cache/apt/archives/"$2; exit}' | xargs -r basename 2>/dev/null)
-      [ -n "$deb" ] && deb="/var/cache/apt/archives/$deb"
+      # try to download the deb if missing
+      echo "[APT repair] Baixando pacote para recuperação: $pkg"
+      /usr/bin/apt-get -o APT::Solver=internal download "$pkg" >/dev/null 2>&1 || true
+      deb=$(ls -1t ./${pkg}_*.deb /var/cache/apt/archives/${pkg}_*.deb 2>/dev/null | head -1)
     fi
     if [ -n "$deb" ] && [ -f "$deb" ]; then
-      echo "[APT repair] Re-extracting $pkg from $(basename "$deb")..."
+      echo "[APT repair] Extraindo manualmente $pkg de $(basename "$deb")..."
       dpkg-deb -x "$deb" / 2>/dev/null || true
-      # ensure control files exist/configure can run
       mkdir -p /var/lib/dpkg/info 2>/dev/null || true
+      rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
+      mkdir -p "/var/lib/dpkg/tmp.$pkg"
       dpkg-deb -e "$deb" "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
       if [ -d "/var/lib/dpkg/tmp.$pkg" ]; then
         for f in "/var/lib/dpkg/tmp.$pkg"/*; do
@@ -211,14 +216,41 @@ if [ -n "$broken_pkgs" ]; then
         done
         rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
       fi
-      # mark as unpacked if not already known
-      if ! dpkg -s "$pkg" >/dev/null 2>&1; then
-        echo "[APT repair] Warning: $pkg not registered in dpkg status."
+      # create file list
+      dpkg-deb -c "$deb" 2>/dev/null | awk '{print $NF}' | sed 's#^\./##; s#^//#/#; s#/$##' > "/var/lib/dpkg/info/${pkg}.list" 2>/dev/null || true
+      # if package missing from dpkg status, register a minimal unpacked entry
+      if ! /usr/bin/dpkg-query -W -f='${Status}\n' "$pkg" >/dev/null 2>&1; then
+        ver=$(/usr/bin/dpkg-deb -f "$deb" Version 2>/dev/null || echo "")
+        arch=$(/usr/bin/dpkg-deb -f "$deb" Architecture 2>/dev/null || echo "arm64")
+        maint=$(/usr/bin/dpkg-deb -f "$deb" Maintainer 2>/dev/null || echo "unknown")
+        desc=$(/usr/bin/dpkg-deb -f "$deb" Description 2>/dev/null | head -1 || echo "$pkg")
+        depends=$(/usr/bin/dpkg-deb -f "$deb" Depends 2>/dev/null || true)
+        predep=$(/usr/bin/dpkg-deb -f "$deb" Pre-Depends 2>/dev/null || true)
+        if [ -n "$ver" ]; then
+          echo "[APT repair] Registrando $pkg ($ver) no status do dpkg..."
+          {
+            echo "Package: $pkg"
+            echo "Status: install ok unpacked"
+            echo "Priority: optional"
+            echo "Section: misc"
+            echo "Installed-Size: $(/usr/bin/dpkg-deb -f "$deb" Installed-Size 2>/dev/null || echo 0)"
+            echo "Maintainer: $maint"
+            echo "Architecture: $arch"
+            [ -n "$predep" ] && echo "Pre-Depends: $predep"
+            [ -n "$depends" ] && echo "Depends: $depends"
+            echo "Version: $ver"
+            echo "Description: $desc"
+            echo ""
+          } >> /var/lib/dpkg/status
+        fi
       fi
+      # If it was already known, mark unpacked so configure can proceed
+      /usr/bin/dpkg --force-depends --configure "$pkg" >/dev/null 2>&1 || true
     fi
   done
 fi
 find /usr/bin /usr/sbin /usr/lib /usr/share -name '*.dpkg-new' -delete 2>/dev/null || true
+find /var/lib/dpkg/updates -type f -delete 2>/dev/null || true
 /usr/bin/dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
 /usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite --fix-broken install -y
 status=$?
