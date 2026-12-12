@@ -303,18 +303,11 @@ XFM_APT
                   chmod 0755 /usr/local/bin/apt
                   cat > /usr/local/bin/dpkg <<'XFM_DPKG'
 #!/bin/bash
-# Wrapper for PRoot: dpkg can fail with "error setting ownership of '...dpkg-new': No such file or directory"
-# when lchown is translated oddly. If that happens during unpack/install, extract manually.
+# Wrapper for PRoot: dpkg may fail with "error setting ownership of '...dpkg-new': No such file or directory".
+# On that specific failure, extract package payload manually and mark it configured.
 REAL=/usr/bin/dpkg
 args=("$@")
-out=""
-status=0
 
-run_real() {
-  "$REAL" "${args[@]}"
-}
-
-# Capture output for unpack/install operations to detect ownership failure.
 need_wrap=0
 deb=""
 for a in "${args[@]}"; do
@@ -328,7 +321,7 @@ if [ "$need_wrap" -eq 0 ]; then
   exec "$REAL" "${args[@]}"
 fi
 
-tmpout=$(mktemp "${TMPDIR:-/tmp}/xfm-dpkg.XXXXXX" 2>/dev/null || echo "/tmp/xfm-dpkg.$$" )
+tmpout=$(mktemp "${TMPDIR:-/tmp}/xfm-dpkg.XXXXXX" 2>/dev/null || echo "/tmp/xfm-dpkg.$$")
 "$REAL" "${args[@]}" >"$tmpout" 2>&1
 status=$?
 cat "$tmpout"
@@ -337,26 +330,22 @@ if [ "$status" -eq 0 ]; then
   exit 0
 fi
 
-if grep -q "error setting ownership of .*\\.dpkg-new" "$tmpout" 2>/dev/null; then
-  echo "[xfm-dpkg] Detectado erro de ownership no PRoot. Aplicando extração manual..."
-  # find deb from args or from /var/cache/apt/archives for packages being configured
+if grep -q "error setting ownership of .*\\.dpkg-new\|unable to stat .*dpkg-new" "$tmpout" 2>/dev/null; then
+  echo "[xfm-dpkg] Detectado erro de ownership/stat no PRoot. Aplicando extração manual..."
   pkgs=""
   for a in "${args[@]}"; do
     case "$a" in
-      --unpack|--install|-i|--force-*|--no-*|--auto-deconfigure|--recursive|-R) ;;
+      --unpack|--install|-i|--force-*|--no-*|--auto-deconfigure|--recursive|-R|--status-fd|--status-logger=*) ;;
+      --status-fd=*) ;;
+      [0-9]|[0-9][0-9]) ;;
       *.deb) ;;
       -*) ;;
       *) pkgs="$pkgs $a" ;;
     esac
   done
-  # if deb file was passed directly
   if [ -n "$deb" ] && [ -f "$deb" ]; then
-    pkgs="$pkgs $(dpkg-deb -f "$deb" Package 2>/dev/null)"
-  fi
-  # try to map from recent apt archives when no deb arg
-  if [ -z "$deb" ]; then
-    # pick newest debs touched recently
-    :
+    pkg_from_deb=$(dpkg-deb -f "$deb" Package 2>/dev/null)
+    [ -n "$pkg_from_deb" ] && pkgs="$pkgs $pkg_from_deb"
   fi
   for pkg in $pkgs; do
     [ -n "$pkg" ] || continue
@@ -413,6 +402,9 @@ rm -f "$tmpout"
 exit $status
 XFM_DPKG
                   chmod 0755 /usr/local/bin/dpkg
+                  # Make apt use the wrapper too (apt calls dpkg by configured path).
+                  mkdir -p /etc/apt/apt.conf.d 2>/dev/null || true
+                  printf 'Dir::Bin::dpkg "/usr/local/bin/dpkg";\nDpkg::Options { "--force-confdef"; "--force-confold"; "--force-overwrite"; }\n' > /etc/apt/apt.conf.d/99-xfm-proot-fix 2>/dev/null || true
 
                   cat > /usr/local/bin/xfm-apt-force-configure <<'XFM_APT_FORCE'
 #!/bin/bash
