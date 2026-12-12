@@ -50,7 +50,7 @@ No terminal, configure com `ai setup`, use `cd` até o projeto e execute `ai "su
 
 ## Compilar
 
-Abra o projeto no Android Studio ou configure JDK 21, Android SDK Platform 37 e NDK 29.0.14206865. A versão mínima do app é Android 6.0 (API 23). A compilação ainda pode exigir SDKs e dependências listados pelo Gradle.
+Abra o projeto no Android Studio ou configure JDK 21, Android SDK Platform 36 e NDK 29.0.14206865. A versão mínima do app é Android 6.0 (API 23). A compilação ainda pode exigir SDKs e dependências listados pelo Gradle.
 
 O `targetSdk` está definido em 28 porque o runtime PRoot precisa executar binários extraídos para o diretório privado gravável do app. O Android documenta a restrição de `execve()` para apps que miram API 29 ou superior em [Behavior changes: apps targeting API 29+](https://developer.android.com/about/versions/10/behavior-changes-10).
 
