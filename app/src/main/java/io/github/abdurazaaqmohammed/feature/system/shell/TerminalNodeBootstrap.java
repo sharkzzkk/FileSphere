@@ -139,6 +139,8 @@ final class TerminalNodeBootstrap {
 #!/bin/bash
 export DEBIAN_FRONTEND=noninteractive
 /usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
+/usr/bin/apt-get update >/dev/null 2>&1 || true
+/usr/bin/apt-get install -y --no-install-recommends perl perl-base dpkg-dev procps >/dev/null 2>&1 || true
 /usr/bin/apt-get -f install -y
 XFM_APT_REPAIR
                   chmod 0755 /usr/local/bin/xfm-apt-repair
@@ -153,6 +155,8 @@ done
 if [ "$repair" -eq 1 ]; then
   export DEBIAN_FRONTEND=noninteractive
   /usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
+  /usr/bin/apt-get update >/dev/null 2>&1 || true
+  /usr/bin/apt-get install -y --no-install-recommends perl perl-base dpkg-dev procps >/dev/null 2>&1 || true
   /usr/bin/apt-get -f install -y >/dev/null 2>&1 || true
 fi
 exec /usr/bin/apt-get "$@"
@@ -169,6 +173,8 @@ done
 if [ "$repair" -eq 1 ]; then
   export DEBIAN_FRONTEND=noninteractive
   /usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
+  /usr/bin/apt-get update >/dev/null 2>&1 || true
+  /usr/bin/apt-get install -y --no-install-recommends perl perl-base dpkg-dev procps >/dev/null 2>&1 || true
   /usr/bin/apt-get -f install -y >/dev/null 2>&1 || true
 fi
 exec /usr/bin/apt "$@"
@@ -223,6 +229,12 @@ XFM_DOCTOR
                 }
                 pip3() {
                   /usr/local/bin/pip "$@"
+                }
+                apt() {
+                  /usr/local/bin/apt "$@"
+                }
+                apt-get() {
+                  /usr/local/bin/apt-get "$@"
                 }
                 xfm-pip-doctor() {
                   /usr/local/bin/xfm-pip-doctor
