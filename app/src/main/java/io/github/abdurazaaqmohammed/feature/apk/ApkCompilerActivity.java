@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.OpenableColumns;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -29,6 +30,13 @@ import com.reandroid.apkeditor.compile.BuildOptions;
 import com.reandroid.apkeditor.compile.Builder;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -51,6 +59,8 @@ import io.github.codehasan.colorpicker.extensions.Extensions;
 public class ApkCompilerActivity extends BaseActivity {
 
     public static final String EXTRA_PROJECT_PATH = "project_path";
+    private static final int REQUEST_PROJECT_ZIP = 7421;
+    private static final long MAX_ZIP_UNPACK_BYTES = 512L * 1024L * 1024L;
 
     private TextView folderPathTv;
     private TextView statusTv;
@@ -90,7 +100,7 @@ public class ApkCompilerActivity extends BaseActivity {
         autoSignCb.setChecked(settings.getBoolean("autosign", true));
         autoSignCb.setOnCheckedChangeListener((b, checked) -> settings.edit().putBoolean("autosign", checked).apply());
 
-        pickBtn.setOnClickListener(v -> showFolderPicker());
+        pickBtn.setOnClickListener(v -> showZipPicker());
         buildBtn.setOnClickListener(v -> startBuild());
         shareBtn.setOnClickListener(v -> shareApk());
         installBtn.setOnClickListener(v -> installApk());
@@ -152,44 +162,126 @@ public class ApkCompilerActivity extends BaseActivity {
                 || new File(dir, "uncompressed-files.json").isFile();
     }
 
-    private void showFolderPicker() {
-        File start = projectDir != null && projectDir.exists() ? projectDir : Environment.getExternalStorageDirectory();
-        if (start == null || !start.exists()) start = getFilesDir();
-        browseTo(start);
+    /** Opens Android's document picker for a ZIP file, never a directory picker. */
+    private void showZipPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed"});
+        try {
+            startActivityForResult(intent, REQUEST_PROJECT_ZIP);
+        } catch (RuntimeException error) {
+            // A few old file managers do not advertise application/zip; allow their
+            // generic document UI while still validating the extension below.
+            intent.setType("application/octet-stream");
+            startActivityForResult(intent, REQUEST_PROJECT_ZIP);
+        }
     }
 
-    private void browseTo(File dir) {
-        File[] children = dir.listFiles();
-        List<File> dirs = new ArrayList<>();
-        if (children != null) {
-            for (File f : children) {
-                if (f.isDirectory() && !f.getName().startsWith(".")) dirs.add(f);
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_PROJECT_ZIP || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        String name = displayName(uri);
+        if (name == null || !name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
+            Toast.makeText(this, R.string.apk_compiler_zip_only, Toast.LENGTH_LONG).show();
+            return;
+        }
+        extractSelectedZip(uri, name);
+    }
+
+    private String displayName(Uri uri) {
+        try (android.database.Cursor cursor = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) return cursor.getString(0);
+        } catch (Exception ignored) { }
+        String path = uri.getLastPathSegment();
+        return path == null ? null : path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    private void extractSelectedZip(Uri uri, String archiveName) {
+        pickBtn.setEnabled(false);
+        buildBtn.setEnabled(false);
+        statusTv.setText(R.string.apk_compiler_extracting_zip);
+        AppExecutors.io().execute(() -> {
+            File extractionRoot = null;
+            try {
+                File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                File parent = new File(downloads, "XFM-APK-Projects");
+                if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory()) parent = new File(getCacheDir(), "apk-projects");
+                if (!parent.exists() && !parent.mkdirs()) throw new IOException("não foi possível criar a pasta de projetos");
+                String base = archiveName.substring(0, archiveName.length() - 4).replaceAll("[^A-Za-z0-9._-]", "_");
+                extractionRoot = FileUtils.getUnusedFile(parent, base);
+                if (!extractionRoot.mkdirs()) throw new IOException("não foi possível criar a pasta extraída");
+                unpackZip(uri, extractionRoot);
+                File project = collapseSingleRoot(extractionRoot);
+                if (!isLikelyProject(project)) throw new IOException(getString(R.string.apk_compiler_not_project));
+                File selectedProject = project;
+                AppExecutors.runOnUiIfAlive(this, () -> {
+                    pickBtn.setEnabled(true);
+                    setProjectDir(selectedProject);
+                    statusTv.setText(R.string.apk_compiler_ready);
+                    Toast.makeText(this, R.string.apk_compiler_zip_loaded, Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception error) {
+                if (extractionRoot != null) deleteTree(extractionRoot);
+                String message = error.getMessage() == null ? getString(R.string.apk_compiler_zip_failed) : error.getMessage();
+                AppExecutors.runOnUiIfAlive(this, () -> {
+                    pickBtn.setEnabled(true);
+                    updateProjectUi();
+                    new ErrorUtil(this).showError(new IOException(message, error));
+                });
+            }
+        });
+    }
+
+    private void unpackZip(Uri uri, File destination) throws IOException {
+        long total = 0;
+        try (InputStream raw = getContentResolver().openInputStream(uri)) {
+            if (raw == null) throw new IOException("não foi possível abrir o ZIP");
+            try (ZipInputStream zip = new ZipInputStream(new java.io.BufferedInputStream(raw))) {
+                ZipEntry entry;
+                byte[] buffer = new byte[8192];
+                while ((entry = zip.getNextEntry()) != null) {
+                    String name = entry.getName();
+                    if (name == null || name.isEmpty() || name.startsWith("/") || name.contains("\\")) {
+                        throw new IOException("ZIP inválido: caminho inseguro");
+                    }
+                    File out = new File(destination, name);
+                    String root = destination.getCanonicalPath() + File.separator;
+                    if (!out.getCanonicalPath().startsWith(root)) throw new IOException("ZIP inválido: caminho inseguro");
+                    if (entry.isDirectory()) {
+                        if (!out.mkdirs() && !out.isDirectory()) throw new IOException("não foi possível extrair diretório");
+                        continue;
+                    }
+                    File parent = out.getParentFile();
+                    if (parent != null && !parent.mkdirs() && !parent.isDirectory()) throw new IOException("não foi possível criar diretório");
+                    try (OutputStream output = new FileOutputStream(out)) {
+                        int read;
+                        while ((read = zip.read(buffer)) != -1) {
+                            total += read;
+                            if (total > MAX_ZIP_UNPACK_BYTES) throw new IOException("ZIP excede o limite de 512 MB");
+                            output.write(buffer, 0, read);
+                        }
+                    }
+                    zip.closeEntry();
+                }
             }
         }
-        Collections.sort(dirs, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+    }
 
-        List<String> names = new ArrayList<>();
-        names.add(getString(R.string.apk_compiler_pick_folder) + ":\n" + dir.getAbsolutePath());
-        if (dir.getParentFile() != null) names.add("..");
-        for (File d : dirs) names.add(d.getName() + "/");
+    private File collapseSingleRoot(File root) {
+        File[] children = root.listFiles(file -> !file.getName().startsWith("."));
+        if (children != null && children.length == 1 && children[0].isDirectory()) return children[0];
+        return root;
+    }
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, names);
-        MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.apk_compiler_pick_folder)
-                .setAdapter(adapter, (dialog, which) -> {
-                    if (which == 0) {
-                        setProjectDir(dir);
-                    } else if (which == 1 && dir.getParentFile() != null) {
-                        browseTo(dir.getParentFile());
-                    } else {
-                        int idx = which - (dir.getParentFile() != null ? 2 : 1);
-                        if (idx >= 0 && idx < dirs.size()) browseTo(dirs.get(idx));
-                    }
-                })
-                .setNegativeButton(android.R.string.cancel, null);
-        // Also allow selecting current dir via neutral
-        b.setNeutralButton(R.string.select, (d, w) -> setProjectDir(dir));
-        b.show();
+    private void deleteTree(File file) {
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteTree(child);
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
     }
 
     private void startBuild() {

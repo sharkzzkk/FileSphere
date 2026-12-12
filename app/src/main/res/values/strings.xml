@@ -1078,9 +1078,9 @@ Layout Inspector
     <string name="sidebar_extract">Extract APK</string>
     <string name="apk_compiler_title">APK Compiler</string>
     <string name="tool_apk_compiler_subtitle">Compile, sign and deliver APK from a decompiled project</string>
-    <string name="apk_compiler_pick_folder">Select project folder</string>
-    <string name="apk_compiler_no_folder">No project folder selected</string>
-    <string name="apk_compiler_not_project">This folder does not look like a decompiled APK project</string>
+    <string name="apk_compiler_pick_folder">Select project ZIP</string>
+    <string name="apk_compiler_no_folder">No project ZIP selected</string>
+    <string name="apk_compiler_not_project">This ZIP does not contain a valid decompiled APK project</string>
     <string name="apk_compiler_build">Compile APK</string>
     <string name="apk_compiler_building">Compiling %1$s…</string>
     <string name="apk_compiler_success">APK ready: %1$s</string>
@@ -1091,7 +1091,11 @@ Layout Inspector
     <string name="apk_compiler_share">Share</string>
     <string name="apk_compiler_install">Install</string>
     <string name="apk_compiler_open_folder">Open folder</string>
-    <string name="apk_compiler_ready">Select a decompiled project folder (with AndroidManifest.xml) then compile, sign and deliver the APK.</string>
+    <string name="apk_compiler_ready">Select a project ZIP containing AndroidManifest.xml. It will be extracted automatically before compilation.</string>
+    <string name="apk_compiler_extracting_zip">Extracting project ZIP…</string>
+    <string name="apk_compiler_zip_only">Please select a .zip file.</string>
+    <string name="apk_compiler_zip_loaded">Project ZIP extracted.</string>
+    <string name="apk_compiler_zip_failed">Could not extract project ZIP.</string>
     <string name="sidebar_layout_inspector">Layout Inspector</string>
     <string name="sidebar_logcat">Logcat</string>
     <string name="logcat_subtitle">View system log output</string>
