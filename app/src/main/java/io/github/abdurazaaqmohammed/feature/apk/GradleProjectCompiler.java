@@ -18,6 +18,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -234,9 +235,9 @@ public final class GradleProjectCompiler {
                     Method setMinApi = cmdBuilderCls.getMethod("setMinApiLevel", int.class);
                     Method addProgramFiles = cmdBuilderCls.getMethod("addProgramFiles", java.util.Collection.class);
                     Method addLibraryFiles = cmdBuilderCls.getMethod("addLibraryFiles", java.util.Collection.class);
+                    Class<?> outputMode = Class.forName("com.android.tools.r8.OutputMode", true, cl);
                     Method setOutput = cmdBuilderCls.getMethod("setOutput", java.nio.file.Path.class, outputMode);
                     Method build = cmdBuilderCls.getMethod("build");
-                    Class<?> outputMode = Class.forName("com.android.tools.r8.OutputMode", true, cl);
                     @SuppressWarnings({"unchecked","rawtypes"})
                     Object dexMode = Enum.valueOf((Class<? extends Enum>) outputMode.asSubclass(Enum.class), "DexIndexed");
 
