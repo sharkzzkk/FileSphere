@@ -1,32 +1,101 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    XFM Terminal — Termux-like typing layout
-
-    [ top bar ]
-    [ console — transcript pinned to BOTTOM so cursor sits near input ]
-    [ bottom chrome, always above soft keyboard ]
-        prompt + EditText
-        extra keys (2 full-width rows)
-    Chips only when keyboard is closed.
+    FrameLayout root: console fills screen, bottom chrome gravity=bottom.
+    When IME opens, chrome is translated up by ime height; console gets
+    bottom padding so text is not hidden. No giant black gap.
 -->
-<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/terminal_pack_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="#000000"
     android:fitsSystemWindows="false">
 
-    <!-- TOP BAR -->
+    <!-- CONSOLE fills everything; bottom padding applied in code for chrome+IME -->
+    <FrameLayout
+        android:id="@+id/terminal_pack_console"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000">
+
+        <TextView
+            android:id="@+id/terminal_pack_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:fontFamily="monospace"
+            android:includeFontPadding="false"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:alpha="0.06"
+            android:padding="8dp"
+            android:visibility="gone"/>
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/terminal_pack_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:descendantFocusability="beforeDescendants"
+            android:overScrollMode="never"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:scrollbars="vertical"
+            android:background="@android:color/transparent">
+
+            <LinearLayout
+                android:id="@+id/terminal_pack_transcript"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="bottom">
+
+                <TextView
+                    android:id="@+id/terminal_pack_output"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:includeFontPadding="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:lineSpacingExtra="0dp"
+                    android:gravity="bottom|start"
+                    android:textIsSelectable="true"/>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <TextView
+            android:id="@+id/terminal_pack_bottom"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="8dp"
+            android:gravity="center"
+            android:text="↓"
+            android:contentDescription="Ir para o fim"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:background="@drawable/terminal_key_bg"
+            android:elevation="4dp"
+            android:visibility="gone"/>
+    </FrameLayout>
+
+    <!-- TOP BAR overlays top -->
     <LinearLayout
         android:id="@+id/terminal_pack_topbar"
         android:layout_width="match_parent"
         android:layout_height="48dp"
+        android:layout_gravity="top"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="4dp"
         android:paddingEnd="4dp"
-        android:background="#1A1A1A">
+        android:background="#CC1A1A1A"
+        android:elevation="4dp">
 
         <TextView
             android:id="@+id/terminal_pack_back"
@@ -115,93 +184,16 @@
             android:visibility="gone"/>
     </LinearLayout>
 
-    <!-- CONSOLE: transcript sticks to bottom (Termux feel) -->
-    <FrameLayout
-        android:id="@+id/terminal_pack_console"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="#000000"
-        android:minHeight="48dp">
-
-        <TextView
-            android:id="@+id/terminal_pack_banner"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:fontFamily="monospace"
-            android:includeFontPadding="false"
-            android:textColor="#FFFFFF"
-            android:textSize="11sp"
-            android:alpha="0.06"
-            android:padding="8dp"
-            android:visibility="gone"/>
-
-        <androidx.core.widget.NestedScrollView
-            android:id="@+id/terminal_pack_scroll"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:fillViewport="true"
-            android:descendantFocusability="beforeDescendants"
-            android:overScrollMode="never"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:scrollbars="vertical"
-            android:background="@android:color/transparent">
-
-            <!-- gravity bottom: when few lines, they sit near the input -->
-            <androidx.appcompat.widget.LinearLayoutCompat
-                android:id="@+id/terminal_pack_transcript"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:gravity="bottom"
-                android:paddingBottom="2dp">
-
-                <TextView
-                    android:id="@+id/terminal_pack_output"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:includeFontPadding="false"
-                    android:padding="0dp"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp"
-                    android:lineSpacingExtra="0dp"
-                    android:gravity="bottom|start"
-                    android:textIsSelectable="true"/>
-            </androidx.appcompat.widget.LinearLayoutCompat>
-        </androidx.core.widget.NestedScrollView>
-
-        <TextView
-            android:id="@+id/terminal_pack_bottom"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="8dp"
-            android:gravity="center"
-            android:text="↓"
-            android:contentDescription="Ir para o fim"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:background="@drawable/terminal_key_bg"
-            android:elevation="4dp"
-            android:visibility="gone"/>
-    </FrameLayout>
-
-    <!-- BOTTOM CHROME: input + keys, glued above keyboard -->
+    <!-- BOTTOM CHROME: gravity bottom; translated up by IME in code -->
     <LinearLayout
         android:id="@+id/terminal_pack_bottom_chrome"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
         android:orientation="vertical"
-        android:background="#000000">
+        android:background="#000000"
+        android:elevation="6dp">
 
-        <!-- Input row -->
         <LinearLayout
             android:id="@+id/terminal_pack_prompt_row"
             android:layout_width="match_parent"
@@ -260,7 +252,6 @@
                 android:contentDescription="@string/terminal_pack_run"/>
         </LinearLayout>
 
-        <!-- Chips: hidden while keyboard open (Activity) -->
         <HorizontalScrollView
             android:id="@+id/terminal_pack_chips_scroll"
             android:layout_width="match_parent"
@@ -278,7 +269,6 @@
                 android:gravity="center_vertical"/>
         </HorizontalScrollView>
 
-        <!-- Extra keys: 2 equal rows, full width like Termux -->
         <LinearLayout
             android:id="@+id/terminal_pack_keys"
             android:layout_width="match_parent"
@@ -305,7 +295,6 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Hidden legacy buttons -->
     <LinearLayout
         android:id="@+id/terminal_pack_hidden_actions"
         android:layout_width="0dp"
@@ -328,4 +317,4 @@
             android:layout_height="0dp"
             android:text="AI"/>
     </LinearLayout>
-</androidx.appcompat.widget.LinearLayoutCompat>
+</FrameLayout>
