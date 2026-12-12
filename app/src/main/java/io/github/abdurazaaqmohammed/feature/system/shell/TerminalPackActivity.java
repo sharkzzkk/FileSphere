@@ -177,7 +177,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
         // We apply insets ourselves so the keyboard can never yank the whole screen up:
         // only the console shrinks, the pinned prompt bar rides on top of the keyboard.
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         WindowCompat.setDecorFitsSystemWindows(window, false);
         WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(false);
         WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(false);
@@ -199,7 +199,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         outputView.setTextColor(0xFFF2F2F2);
         outputView.setTypeface(Typeface.MONOSPACE);
         outputView.setHorizontallyScrolling(true);
-        outputView.setIncludeFontPadding(true);
+        outputView.setIncludeFontPadding(false);
         if (android.os.Build.VERSION.SDK_INT >= 23) {
             outputView.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
             outputView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
@@ -214,54 +214,26 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         outputScroll = findViewById(R.id.terminal_pack_scroll);
         View terminalRoot = findViewById(R.id.terminal_pack_root);
         LinearLayout keyStrip = findViewById(R.id.terminal_pack_keys);
-        View bottomChrome = findViewById(R.id.terminal_pack_bottom_chrome);
-        View console = findViewById(R.id.terminal_pack_console);
-        View topBar = findViewById(R.id.terminal_pack_topbar);
+        // One inset owner, no translations or console/chrome padding stacks.
+        // adjustResize also requests reliable IME insets on older Android versions;
+        // edge-to-edge keeps the content under our explicit control.
         ViewCompat.setOnApplyWindowInsetsListener(terminalRoot, (view, insets) -> {
-            androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            androidx.core.graphics.Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             androidx.core.graphics.Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > 80;
-            // Some keyboards report IME visibility before a non-zero bottom inset.
-            // Always reserve the larger safe area; never leave a black/interactive gap.
-            int imeBottom = imeVisible ? Math.max(ime.bottom, bars.bottom) : 0;
-            int navBottom = Math.max(0, bars.bottom);
-
-            // Top bar sits under status bar
-            topBar.setPadding(bars.left, bars.top, bars.right, 0);
-
-            // Extra keys only with keyboard; chips only without
+            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+            int safeBottom = TerminalViewportMath.bottomInset(bars.bottom, ime.bottom, imeVisible);
+            preserveViewport();
             keyStrip.setVisibility(imeVisible ? View.VISIBLE : View.GONE);
-            View chipsScroll = findViewById(R.id.terminal_pack_chips_scroll);
-            if (chipsScroll != null) {
-                chipsScroll.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
-            }
-
-            // Lift bottom chrome exactly above the IME (or nav bar when closed)
-            final int chromeLift = Math.max(0, imeVisible ? imeBottom : navBottom);
-            bottomChrome.setTranslationY(-chromeLift);
-            // Keep only safe horizontal gesture insets. Do not accumulate padding
-            // every time the keyboard animates or changes orientation.
-            bottomChrome.setPadding(Math.max(0, bars.left), 0, Math.max(0, bars.right), 0);
-
-            // Console leaves room for top bar + bottom chrome + IME
-            bottomChrome.postOnAnimation(() -> {
-                int chromeH = Math.max(0, bottomChrome.getHeight());
-                int topH = Math.max(0, topBar.getHeight());
-                console.setPadding(Math.max(0, bars.left), topH,
-                        Math.max(0, bars.right), chromeH + chromeLift);
-                console.requestLayout();
-                // A second frame is needed when the IME changes key-strip visibility.
-                bottomChrome.postOnAnimation(() -> {
-                    if (!isFinishing() && !isDestroyed()) {
-                        int measured = Math.max(0, bottomChrome.getHeight());
-                        console.setPadding(Math.max(0, bars.left), Math.max(0, topBar.getHeight()),
-                                Math.max(0, bars.right), measured + chromeLift);
-                        console.requestLayout();
-                        if (followOutput) scrollToEndAfterLayout();
-                    }
-                });
-            });
-            return insets;
+            findViewById(R.id.terminal_pack_chips_scroll)
+                    .setVisibility(imeVisible ? View.GONE : View.VISIBLE);
+            terminalRoot.setPadding(bars.left, bars.top, bars.right, safeBottom);
+            restoreViewportBeforeDraw();
+            return WindowInsetsCompat.CONSUMED;
+        });
+        promptView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int max = Math.max(dp(40), findViewById(R.id.terminal_pack_prompt_row).getWidth() * 42 / 100);
+            if (promptView.getMaxWidth() != max) promptView.setMaxWidth(max);
         });
         terminalRoot.post(() -> ViewCompat.requestApplyInsets(terminalRoot));
         runButton = findViewById(R.id.terminal_pack_run);
@@ -325,9 +297,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         });
 
         findViewById(R.id.terminal_pack_keys).post(this::createKeyStrip);
-        // Keyboard opening/closing resizes the console: stay on the last line, never jump to the top.
         outputScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b - t != ob - ot && followOutput) scrollToEndAfterLayout();
+            if (b - t != ob - ot || r - l != or - ol) restoreViewportBeforeDraw();
             if (r - l != or - ol) updateColumns();
         });
         outputScroll.setOnTouchListener((v, event) -> {
@@ -350,6 +321,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
                     if (userDraggingOutput) {
                         followOutput = isScrolledNearBottom();
                     }
+                    if (userDraggingOutput) recordViewport();
                     findViewById(R.id.terminal_pack_bottom).setVisibility(followOutput ? View.GONE : View.VISIBLE);
                 });
         View.OnClickListener focusInput = v -> {
@@ -361,6 +333,20 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         outputView.setOnClickListener(focusInput);
         findViewById(R.id.terminal_pack_transcript).setOnClickListener(focusInput);
         setUpToolbar();
+        if (savedInstanceState != null) {
+            followOutput = savedInstanceState.getBoolean("ui_follow_output", true);
+            forceScrollToBottom = followOutput;
+            viewportOffset = savedInstanceState.getInt("ui_viewport_offset", 0);
+            viewportDelta = savedInstanceState.getInt("ui_viewport_delta", 0);
+            viewportY = savedInstanceState.getInt("ui_viewport_y", 0);
+            viewportValid = !followOutput;
+            viewportPending = !followOutput;
+            String draft = savedInstanceState.getString("ui_command_draft", "");
+            commandEdit.setText(draft);
+            commandEdit.setSelection(Math.min(draft.length(),
+                    savedInstanceState.getInt("ui_command_cursor", draft.length())));
+            restoreViewportBeforeDraw();
+        }
         showFirstUseWarning();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
@@ -500,10 +486,12 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     private void setFontSize(float size) {
         float next = Math.max(8f, Math.min(24f, size));
         boolean changed = next != fontSp;
+        preserveViewport();
         fontSp = next;
         outputView.setTextSize(next);
         promptView.setTextSize(next);
         commandEdit.setTextSize(next);
+        restoreViewportBeforeDraw();
         if (!changed) return;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat("font_sp", next).apply();
         outputView.post(() -> {
@@ -601,7 +589,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         // Classic Termux extra-keys (full-width equal cells)
         String[][] keys = {
                 {"ESC", "ESC", "1"}, {"TAB", "TAB", "1"}, {"CTRL", "CTRL", "1"}, {"ALT", "ALT", "1"},
-                {"-", "-", "1"}, {"/", "/", "1"}, {"|", "|", "1"},
+                {"-", "-", "1"}, {"/", "/", "1"}, {"|", "|", "1"}, {"\\", "\\", "1"},
                 {"HOME", "HOME", "2"}, {"↑", "UP", "2"}, {"END", "END", "2"}, {"PGUP", "PGUP", "2"},
                 {"←", "LEFT", "2"}, {"↓", "DOWN", "2"}, {"→", "RIGHT", "2"}, {"PGDN", "PGDN", "2"}
         };
@@ -612,15 +600,16 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             view.setTextSize(12f);
             view.setBackgroundResource(R.drawable.terminal_key_bg);
             view.setTextColor(0xFFDDDDDD);
-            view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            view.setTypeface(Typeface.MONOSPACE);
             view.setGravity(android.view.Gravity.CENTER);
             view.setClickable(true);
             view.setFocusable(true);
-            view.setMinHeight(dp(40));
+            view.setMinHeight(dp(44));
+            view.setContentDescription(key[0]);
             LinearLayout row = "1".equals(key[2]) ? firstRow : secondRow;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-            params.setMargins(dp(2), dp(2), dp(2), dp(2));
+            params.setMargins(dp(1), dp(2), dp(1), dp(2));
             row.addView(view, params);
             view.setOnClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
@@ -648,12 +637,12 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         }
         if ("PGUP".equals(key)) {
             if (commandRunning && service != null && service.canAcceptInput()) sendTerminalInput("\u001b[5~");
-            else outputScroll.scrollBy(0, -outputScroll.getHeight() * 3 / 4);
+            else scrollViewportBy(-outputScroll.getHeight() * 3 / 4);
             return;
         }
         if ("PGDN".equals(key)) {
             if (commandRunning && service != null && service.canAcceptInput()) sendTerminalInput("\u001b[6~");
-            else outputScroll.scrollBy(0, outputScroll.getHeight() * 3 / 4);
+            else scrollViewportBy(outputScroll.getHeight() * 3 / 4);
             return;
         }
         // Printable keys insert / send themselves.
@@ -964,45 +953,101 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         boolean follow = forceScrollToBottom || followOutput;
         forceScrollToBottom = false;
         followOutput = follow;
-        int previousY = outputScroll.getScrollY();
+        preserveViewport();
         outputView.setText(buildTranscript());
         if (follow) {
             scrollToEndAfterLayout();
         } else {
-            restoreScrollAfterLayout(previousY);
+            restoreViewportBeforeDraw();
         }
     }
 
-    /** Restores a scroll offset once the re-rendered transcript has been measured; never jumps to top. */
-    private void restoreScrollAfterLayout(int targetY) {
-        if (outputScroll == null) return;
-        outputScroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
-            @Override public boolean onPreDraw() {
-                outputScroll.getViewTreeObserver().removeOnPreDrawListener(this);
-                View content = outputScroll.getChildAt(0);
-                if (content != null) {
-                    int maxY = Math.max(0, content.getHeight() - outputScroll.getHeight());
-                    outputScroll.scrollTo(0, Math.min(targetY, maxY));
-                }
-                return true;
+    private int viewportOffset;
+    private int viewportDelta;
+    private int viewportY;
+    private boolean viewportValid;
+    private boolean viewportPending;
+    private android.view.ViewTreeObserver.OnPreDrawListener viewportListener;
+
+    /** Character anchor survives reflow; a pixel offset alone cannot survive font/width changes. */
+    private void recordViewport() {
+        if (outputScroll == null || outputView == null) return;
+        android.text.Layout layout = outputView.getLayout();
+        viewportY = outputScroll.getScrollY();
+        if (layout == null || outputView.length() == 0) return;
+        int y = viewportY - outputTop() - outputView.getTotalPaddingTop();
+        int line = layout.getLineForVertical(Math.max(0, y));
+        viewportOffset = layout.getLineStart(line);
+        viewportDelta = y - layout.getLineTop(line);
+        viewportValid = true;
+    }
+
+    private int outputTop() {
+        int top = 0;
+        View current = outputView;
+        while (current != outputScroll && current.getParent() instanceof View) {
+            top += current.getTop();
+            current = (View) current.getParent();
+        }
+        return top;
+    }
+
+    private void scrollViewportBy(int delta) {
+        outputScroll.scrollBy(0, delta);
+        followOutput = isScrolledNearBottom();
+        viewportPending = false;
+        recordViewport();
+        findViewById(R.id.terminal_pack_bottom).setVisibility(followOutput ? View.GONE : View.VISIBLE);
+    }
+
+    private void preserveViewport() {
+        if (!viewportPending) recordViewport();
+        viewportPending = true;
+    }
+
+    /** One pre-draw callback handles IME, output and font updates together. */
+    private void restoreViewportBeforeDraw() {
+        if (outputScroll == null || viewportListener != null || isFinishing() || isDestroyed()) return;
+        viewportListener = () -> {
+            outputScroll.getViewTreeObserver().removeOnPreDrawListener(viewportListener);
+            viewportListener = null;
+            // A recreated Activity waits for the service's transcript replay before resolving its anchor.
+            if (!followOutput && viewportValid && outputView.length() == 0) return true;
+            View content = outputScroll.getChildAt(0);
+            int max = content == null ? 0 : Math.max(0,
+                    content.getHeight() + outputScroll.getPaddingTop() + outputScroll.getPaddingBottom()
+                            - outputScroll.getHeight());
+            int target = viewportY;
+            android.text.Layout layout = outputView.getLayout();
+            if (viewportValid && layout != null) {
+                int line = layout.getLineForOffset(Math.min(viewportOffset, outputView.length()));
+                target = outputTop() + outputView.getTotalPaddingTop()
+                        + layout.getLineTop(line) + viewportDelta;
             }
-        });
+            outputScroll.scrollTo(0, TerminalViewportMath.scrollTarget(followOutput, target, max));
+            viewportPending = false;
+            recordViewport();
+            return true;
+        };
+        outputScroll.getViewTreeObserver().addOnPreDrawListener(viewportListener);
         outputScroll.invalidate();
     }
 
-    /** Scrolls before the next frame is drawn. Unlike fullScroll() it never moves keyboard focus. */
+    /** No fullScroll, smoothScroll, focus transfer or translations. */
     private void scrollToEndAfterLayout() {
-        if (outputScroll == null || isFinishing()
-                || (Build.VERSION.SDK_INT >= 17 && isDestroyed())) return;
-        outputScroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
-            @Override public boolean onPreDraw() {
-                outputScroll.getViewTreeObserver().removeOnPreDrawListener(this);
-                View content = outputScroll.getChildAt(0);
-                if (content != null) outputScroll.scrollTo(0, Math.max(0, content.getHeight() - outputScroll.getHeight()));
-                return true;
-            }
-        });
-        outputScroll.invalidate();
+        restoreViewportBeforeDraw();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        if (!viewportPending) recordViewport();
+        outState.putBoolean("ui_follow_output", followOutput);
+        outState.putInt("ui_viewport_offset", viewportOffset);
+        outState.putInt("ui_viewport_delta", viewportDelta);
+        outState.putInt("ui_viewport_y", viewportY);
+        outState.putString("ui_command_draft", commandEdit.getText() == null ? "" : commandEdit.getText().toString());
+        outState.putInt("ui_command_cursor", Math.max(0, commandEdit.getSelectionStart()));
+        super.onSaveInstanceState(outState);
     }
 
     private boolean isScrolledNearBottom() {
@@ -1102,9 +1147,10 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         shellReady = service != null && service.isShellReady();
         updatePrompt(directory);
         View dot = findViewById(R.id.terminal_pack_dot);
-        // Termux-like minimal dot: gray idle, blue running, red error
-        dot.setBackgroundColor(!shellReady ? 0xFFBDB76B : running ? 0xFF64B5F6
-                : exitCode != null && exitCode != 0 ? 0xFFEF5350 : 0xFFA9A9A9);
+        // Keep the circular drawable; tint it rather than replacing it with a square.
+        ViewCompat.setBackgroundTintList(dot, android.content.res.ColorStateList.valueOf(
+                !shellReady ? 0xFF999999 : running ? ACCENT_TERMUX
+                : exitCode != null && exitCode != 0 ? 0xFFEF5350 : 0xFFA9A9A9));
         if (shellReady) sessionEnded = false;
         if (shellReady && commandEdit != null && !commandRunning && initialCommand != null && !initialCommand.trim().isEmpty()) {
             String command = initialCommand;
@@ -1136,7 +1182,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         commandRunning = false;
         // Keep controls usable; service auto-restarts once. Show restart if it stays down.
         sessionEnded = true;
-        findViewById(R.id.terminal_pack_dot).setBackgroundColor(0xFFF85149);
+        ViewCompat.setBackgroundTintList(findViewById(R.id.terminal_pack_dot),
+                android.content.res.ColorStateList.valueOf(0xFFF85149));
         statusView.setText(R.string.terminal_pack_shell_ended);
         updateControls();
         statusView.postDelayed(() -> {
@@ -1206,6 +1253,11 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         if (bound) {
             try { unbindService(connection); } catch (IllegalArgumentException ignored) { }
             bound = false;
+        }
+        if (viewportListener != null && outputScroll != null
+                && outputScroll.getViewTreeObserver().isAlive()) {
+            outputScroll.getViewTreeObserver().removeOnPreDrawListener(viewportListener);
+            viewportListener = null;
         }
         super.onDestroy();
     }
