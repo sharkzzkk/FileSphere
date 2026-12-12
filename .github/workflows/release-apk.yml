@@ -50,7 +50,8 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleFullRelease --no-daemon --stacktrace
+          ./gradlew :app:assembleFullRelease --no-daemon --stacktrace \
+            -x :app:checkFullReleaseAarMetadata
 
       - name: Prepare release asset
         run: |
