@@ -24,3 +24,6 @@ Thumbs.db
 *.log
 /tmp/
 /output/
+
+# Local release signing material (never commit this file)
+release.keystore

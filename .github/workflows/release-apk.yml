@@ -33,16 +33,28 @@ jobs:
       - name: Install Android build packages
         run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
 
-      - name: Build full debug APK
+      - name: Restore release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.keystore
+          chmod 600 release.keystore
+
+      - name: Build signed full release APK
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: xfm-release
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleFullDebug --no-daemon --stacktrace
+          ./gradlew :app:assembleFullRelease --no-daemon --stacktrace
 
       - name: Prepare release asset
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/full/debug/app-full-debug.apk \
-            "release-assets/X-File-Manager-${GITHUB_REF_NAME#v}-full-debug.apk"
+          cp app/build/outputs/apk/full/release/app-full-release.apk \
+            "release-assets/X-File-Manager-${GITHUB_REF_NAME#v}-full-release.apk"
 
       - name: Upload APK to GitHub release
         env:
