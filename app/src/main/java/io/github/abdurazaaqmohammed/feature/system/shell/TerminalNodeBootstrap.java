@@ -138,10 +138,18 @@ final class TerminalNodeBootstrap {
                   cat > /usr/local/bin/xfm-apt-repair <<'XFM_APT_REPAIR'
 #!/bin/bash
 export DEBIAN_FRONTEND=noninteractive
-/usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
-/usr/bin/apt-get update >/dev/null 2>&1 || true
-/usr/bin/apt-get install -y --no-install-recommends perl perl-base dpkg-dev procps >/dev/null 2>&1 || true
-/usr/bin/apt-get -f install -y
+echo '[APT repair] Finishing unpacked packages...'
+/usr/bin/dpkg --configure -a
+dpkg_status=$?
+if [ "$dpkg_status" -ne 0 ]; then
+  echo "[APT repair] dpkg configure returned $dpkg_status; continuing with dependency repair."
+fi
+echo '[APT repair] Resolving broken dependencies with Debian internal solver...'
+/usr/bin/apt-get -o APT::Solver=internal --fix-broken install -y || {
+  status=$?
+  echo "[APT repair] Failed (exit $status); run xfm-apt-doctor and inspect candidate versions/repositories."
+  exit "$status"
+}
 XFM_APT_REPAIR
                   chmod 0755 /usr/local/bin/xfm-apt-repair
                   cat > /usr/local/bin/apt-get <<'XFM_APT_GET'
@@ -154,12 +162,9 @@ for arg in "$@"; do
 done
 if [ "$repair" -eq 1 ]; then
   export DEBIAN_FRONTEND=noninteractive
-  /usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
-  /usr/bin/apt-get update >/dev/null 2>&1 || true
-  /usr/bin/apt-get install -y --no-install-recommends perl perl-base dpkg-dev procps >/dev/null 2>&1 || true
-  /usr/bin/apt-get -f install -y >/dev/null 2>&1 || true
+  /usr/local/bin/xfm-apt-repair || exit $?
 fi
-exec /usr/bin/apt-get "$@"
+exec /usr/bin/apt-get -o APT::Solver=internal "$@"
 XFM_APT_GET
                   chmod 0755 /usr/local/bin/apt-get
                   cat > /usr/local/bin/apt <<'XFM_APT'
@@ -172,14 +177,30 @@ for arg in "$@"; do
 done
 if [ "$repair" -eq 1 ]; then
   export DEBIAN_FRONTEND=noninteractive
-  /usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
-  /usr/bin/apt-get update >/dev/null 2>&1 || true
-  /usr/bin/apt-get install -y --no-install-recommends perl perl-base dpkg-dev procps >/dev/null 2>&1 || true
-  /usr/bin/apt-get -f install -y >/dev/null 2>&1 || true
+  /usr/local/bin/xfm-apt-repair || exit $?
 fi
-exec /usr/bin/apt "$@"
+exec /usr/bin/apt-get -o APT::Solver=internal "$@"
 XFM_APT
                   chmod 0755 /usr/local/bin/apt
+                  cat > /usr/local/bin/xfm-apt-doctor <<'XFM_APT_DOCTOR'
+#!/bin/bash
+set +e
+echo '=== Debian release / architecture ==='
+cat /etc/os-release
+dpkg --print-architecture
+dpkg --print-foreign-architectures
+echo '=== dpkg audit ==='
+dpkg --audit
+echo '=== held packages ==='
+apt-mark showhold
+echo '=== apt sources ==='
+grep -RhsE '^[[:space:]]*(deb |URIs:|Suites:|Components:|Architectures:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null
+echo '=== candidates ==='
+apt-cache policy perl perl-base dpkg-dev ffmpeg libavcodec61 procps
+echo '=== repair simulation (internal solver) ==='
+apt-get -s -o APT::Solver=internal --fix-broken install
+XFM_APT_DOCTOR
+                  chmod 0755 /usr/local/bin/xfm-apt-doctor
                   cat > /usr/local/bin/pip <<'XFM_PIP'
 #!/bin/bash
 set -u
@@ -235,6 +256,12 @@ XFM_DOCTOR
                 }
                 apt-get() {
                   /usr/local/bin/apt-get "$@"
+                }
+                xfm-apt-doctor() {
+                  /usr/local/bin/xfm-apt-doctor
+                }
+                xfm-apt-repair() {
+                  /usr/local/bin/xfm-apt-repair
                 }
                 xfm-pip-doctor() {
                   /usr/local/bin/xfm-pip-doctor

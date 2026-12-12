@@ -447,13 +447,12 @@ public final class TerminalActionLockService extends Service {
                             + "ln -s /storage/emulated/0/Download /sdcard/Download 2>/dev/null || true; fi; "
                             + "mkdir -p /root/.npm /tmp/npm-cache /tmp/npm-tmp 2>/dev/null || true");
                     shellInput.newLine();
-                    shellInput.write("xfm-setup() { apt-get update && apt-get install -y coreutils findutils grep less procps debianutils ncurses-bin util-linux; }; "
-                            + "for tool in ls mkdir cat grep find which less ps apt apt-get; do "
-                            + "command -v \"$tool\" >/dev/null 2>&1 || printf 'Missing Debian command: %s (run xfm-setup)\\n' \"$tool\"; done");
-                    shellInput.newLine();
                     shellInput.write(TerminalNodeBootstrap.startupFunction());
                     shellInput.newLine();
-                    shellInput.write("xfm_install_pip_commands; "
+                    shellInput.write("xfm_install_pip_commands; hash -r; "
+                            + "xfm-setup() { apt-get update && apt-get install -y coreutils findutils grep less procps debianutils ncurses-bin util-linux; }; "
+                            + "for tool in ls mkdir cat grep find which less ps apt apt-get; do "
+                            + "command -v \"$tool\" >/dev/null 2>&1 || printf 'Missing Debian command: %s (run xfm-setup)\\n' \"$tool\"; done; "
                             + "[ -x " + BOT_SHIM_PATH + " ] && " + BOT_SHIM_PATH + " resume --quiet </dev/null");
                     shellInput.newLine();
                     shellInput.write(markerCommand());
