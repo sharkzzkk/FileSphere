@@ -131,8 +131,14 @@ final class TerminalNodeBootstrap {
                   export DEBIAN_FRONTEND=noninteractive
                   apt-get update && apt-get install -y python3-pip ca-certificates
                 }
-                pip() { xfm_ensure_pip && python3 -m pip "$@"; }
-                pip3() { xfm_ensure_pip && python3 -m pip "$@"; }
+                pip() {
+                  if [ "${1:-}" = "install" ] && [ "${2:-}" = "-u" ]; then shift; set -- "$1" -U "${@:3}"; fi
+                  xfm_ensure_pip && python3 -m pip "$@"
+                }
+                pip3() {
+                  if [ "${1:-}" = "install" ] && [ "${2:-}" = "-u" ]; then shift; set -- "$1" -U "${@:3}"; fi
+                  xfm_ensure_pip && python3 -m pip "$@"
+                }
 
                 # Creates node_modules/.bin launchers when npm skipped bin links (common on Android/PRoot).
                 xfm_npm_fix_bins() {
