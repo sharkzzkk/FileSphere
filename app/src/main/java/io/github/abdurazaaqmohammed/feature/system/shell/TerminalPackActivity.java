@@ -237,8 +237,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             }
 
             // Lift bottom chrome exactly above the IME (or nav bar when closed)
-            int chromeLift = imeVisible ? imeBottom : navBottom;
-            chromeLift = Math.max(0, chromeLift);
+            final int chromeLift = Math.max(0, imeVisible ? imeBottom : navBottom);
             bottomChrome.setTranslationY(-chromeLift);
             // Keep only safe horizontal gesture insets. Do not accumulate padding
             // every time the keyboard animates or changes orientation.
