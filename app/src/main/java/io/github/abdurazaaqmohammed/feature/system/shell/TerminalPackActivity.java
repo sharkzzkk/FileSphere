@@ -472,8 +472,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         if (chips == null || Boolean.valueOf(running).equals(chipsRunning)) return;
         chipsRunning = running;
         chips.removeAllViews();
-        String[] labels = running ? new String[]{"■ Parar", "Colar"}
-                : new String[]{"ls -la", "cd ..", "clear", "pkg update", "pkg install", "apt update", "bot list", "npm start", "whoami", "Colar"};
+        String[] labels = running ? new String[]{"CTRL-C", "Colar"}
+                : new String[]{"clear", "Colar"};
         for (String label : labels) {
             TextView chip = new TextView(this);
             chip.setText(label);
@@ -489,7 +489,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             chips.addView(chip, params);
             chip.setOnClickListener(v -> {
                 if (label.equals("Colar")) pasteClipboard();
-                else if (label.startsWith("■")) {
+                else if (label.equals("CTRL-C") || label.startsWith("■")) {
                     if (!actionLocked) sendTerminalInput("\u0003");
                 } else {
                     // Keep whatever the user was typing.
@@ -549,34 +549,27 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         LinearLayout secondRow = findViewById(R.id.terminal_pack_keys_row_two);
         if (firstRow == null || secondRow == null || firstRow.getChildCount() > 0) return;
         String[][] keys = {
-                // Row one: navigation + shell punctuation (Kali/iPhone style extras)
-                {"ESC", "ESC", "1"}, {"/", "/", "1"}, {"-", "-", "1"},
-                {"HOME", "HOME", "1"}, {"↑", "UP", "1"}, {"END", "END", "1"}, {"PGUP", "PGUP", "1"},
-                {"|", "|", "1"}, {"~", "~", "1"}, {"$", "$", "1"}, {":", ":", "1"},
-                {";", ";", "1"}, {"?", "?", "1"}, {"!", "!", "1"}, {"*", "*", "1"},
-                // Row two: modifiers + arrows + more printable keys
-                {"TAB", "TAB", "2"}, {"CTRL", "CTRL", "2"}, {"ALT", "ALT", "2"},
-                {"←", "LEFT", "2"}, {"↓", "DOWN", "2"}, {"→", "RIGHT", "2"}, {"PGDN", "PGDN", "2"},
-                {"_", "_", "2"}, {"@", "@", "2"}, {".", ".", "2"}, {",", ",", "2"},
-                {"(", "(", "2"}, {")", ")", "2"}, {"[", "[", "2"}, {"]", "]", "2"},
-                {"{", "{", "2"}, {"}", "}", "2"}, {"=", "=", "2"}, {"+", "+", "2"},
-                {"\\", "\\", "2"}, {"\"", "\"", "2"}, {"'", "'", "2"}
+                // Classic Termux extra-keys layout (two rows)
+                {"ESC", "ESC", "1"}, {"TAB", "TAB", "1"}, {"CTRL", "CTRL", "1"}, {"ALT", "ALT", "1"},
+                {"-", "-", "1"}, {"/", "/", "1"}, {"|", "|", "1"},
+                {"HOME", "HOME", "2"}, {"↑", "UP", "2"}, {"END", "END", "2"}, {"PGUP", "PGUP", "2"},
+                {"←", "LEFT", "2"}, {"↓", "DOWN", "2"}, {"→", "RIGHT", "2"}, {"PGDN", "PGDN", "2"}
         };
         for (String[] key : keys) {
             TextView view = new TextView(this);
             view.setText(key[0]);
             view.setTag(key[1]);
-            view.setTextSize(13f);
+            view.setTextSize(12f);
             view.setBackgroundResource(R.drawable.terminal_key_bg);
-            view.setTextColor(0xFFE8E8E8);
+            view.setTextColor(0xFFDDDDDD);
             view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            view.setLetterSpacing(0.055f);
+            view.setLetterSpacing(0.02f);
             view.setGravity(android.view.Gravity.CENTER);
             view.setClickable(true);
             view.setFocusable(true);
-            view.setMinWidth(dp(44));
-            view.setMinHeight(dp(42));
-            view.setPadding(dp(12), 0, dp(12), 0);
+            view.setMinWidth(dp(48));
+            view.setMinHeight(dp(40));
+            view.setPadding(dp(10), 0, dp(10), 0);
             LinearLayout row = "1".equals(key[2]) ? firstRow : secondRow;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -724,7 +717,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         for (TextView view : keyViews) {
             boolean active = (ctrlSticky && "CTRL".equals(view.getTag()))
                     || (altSticky && "ALT".equals(view.getTag()));
-            view.setTextColor(active ? 0xFF3DDC97 : 0xFFE6EDF3);
+            view.setTextColor(active ? 0xFF00FF00 : 0xFFDDDDDD);
         }
     }
 
