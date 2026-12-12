@@ -453,7 +453,8 @@ public final class TerminalActionLockService extends Service {
                     shellInput.newLine();
                     shellInput.write(TerminalNodeBootstrap.startupFunction());
                     shellInput.newLine();
-                    shellInput.write("[ -x " + BOT_SHIM_PATH + " ] && " + BOT_SHIM_PATH + " resume --quiet </dev/null");
+                    shellInput.write("xfm_install_pip_commands; "
+                            + "[ -x " + BOT_SHIM_PATH + " ] && " + BOT_SHIM_PATH + " resume --quiet </dev/null");
                     shellInput.newLine();
                     shellInput.write(markerCommand());
                     shellInput.newLine();

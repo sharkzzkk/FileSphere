@@ -19,8 +19,8 @@ android {
         // Android blocks execve from writable app home for targetSdk >= 29.
         targetSdk 28
         multiDexEnabled true
-        versionCode 3
-        versionName "3.0"
+        versionCode 4
+        versionName "0.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 

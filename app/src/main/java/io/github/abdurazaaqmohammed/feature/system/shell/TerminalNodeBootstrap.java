@@ -131,23 +131,62 @@ final class TerminalNodeBootstrap {
                   export DEBIAN_FRONTEND=noninteractive
                   apt-get update && apt-get install -y python3-pip ca-certificates
                 }
+                # Install real commands as well as shell functions. This survives command
+                # lookup from scripts and fixes fresh Debian rootfs sessions.
+                xfm_install_pip_commands() {
+                  mkdir -p /usr/local/bin 2>/dev/null || return 1
+                  cat > /usr/local/bin/pip <<'XFM_PIP'
+                #!/bin/bash
+                set -u
+                if [ "${1:-}" = "install" ]; then
+                  shift
+                  if [ "${1:-}" = "-u" ] || [ "${1:-}" = "-U" ]; then shift; fi
+                  for package in "$@"; do
+                    case "$package" in
+                      yt-dlp|yt_dlp)
+                        export DEBIAN_FRONTEND=noninteractive
+                        apt-get update && apt-get install -y yt-dlp && command -v yt-dlp >/dev/null 2>&1 && exit 0
+                        break
+                        ;;
+                    esac
+                  done
+                  command -v python3 >/dev/null 2>&1 || {
+                    export DEBIAN_FRONTEND=noninteractive
+                    apt-get update && apt-get install -y python3
+                  }
+                  python3 -m pip --version >/dev/null 2>&1 || {
+                    export DEBIAN_FRONTEND=noninteractive
+                    apt-get update && apt-get install -y python3-pip ca-certificates
+                  }
+                  exec python3 -m pip install --break-system-packages "$@"
+                fi
+                command -v python3 >/dev/null 2>&1 || {
+                  export DEBIAN_FRONTEND=noninteractive
+                  apt-get update && apt-get install -y python3
+                }
+                exec python3 -m pip "$@"
+                XFM_PIP
+                  chmod 0755 /usr/local/bin/pip
+                  ln -sf /usr/local/bin/pip /usr/local/bin/pip3
+                  cat > /usr/local/bin/xfm-pip-doctor <<'XFM_DOCTOR'
+                #!/bin/bash
+                echo "python: $(command -v python3 || echo missing)"
+                python3 --version 2>&1 || true
+                echo "pip: $(command -v pip || echo missing)"
+                python3 -m pip --version 2>&1 || true
+                echo "yt-dlp: $(command -v yt-dlp || echo not-installed)"
+                yt-dlp --version 2>&1 || true
+                XFM_DOCTOR
+                  chmod 0755 /usr/local/bin/xfm-pip-doctor
+                }
                 pip() {
-                  if [ "${1:-}" = "install" ]; then
-                    shift
-                    [ "${1:-}" = "-u" ] && shift
-                    xfm_ensure_pip && python3 -m pip install --break-system-packages "$@"
-                  else
-                    xfm_ensure_pip && python3 -m pip "$@"
-                  fi
+                  /usr/local/bin/pip "$@"
                 }
                 pip3() {
-                  if [ "${1:-}" = "install" ]; then
-                    shift
-                    [ "${1:-}" = "-u" ] && shift
-                    xfm_ensure_pip && python3 -m pip install --break-system-packages "$@"
-                  else
-                    xfm_ensure_pip && python3 -m pip "$@"
-                  fi
+                  /usr/local/bin/pip "$@"
+                }
+                xfm-pip-doctor() {
+                  /usr/local/bin/xfm-pip-doctor
                 }
 
                 # Creates node_modules/.bin launchers when npm skipped bin links (common on Android/PRoot).
