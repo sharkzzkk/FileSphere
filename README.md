@@ -2,7 +2,7 @@
 
 ![X File Manager](site/assets/logo.png)
 
-**Versão atual: 1.1.10** · [Preview da nova interface do Terminal](https://sharkzzkk.github.io/X-FILE-MANAGER/terminal-preview.html)
+**Versão atual: 0.1** · [Preview da nova interface do Terminal](https://sharkzzkk.github.io/X-FILE-MANAGER/terminal-preview.html)
 
 
 Gerenciador de arquivos Android de dois painéis, mantido por Shark. Reúne navegação e operações com arquivos, ferramentas para APKs, editores, recursos de rede, plugins e utilitários de sistema.
