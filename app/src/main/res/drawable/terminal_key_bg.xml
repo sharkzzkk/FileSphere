@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Key cap: translucent glass with hairline border. -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#55FFFFFF">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#44FFFFFF">
     <item>
         <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:startColor="#38FFFFFF"
-                android:endColor="#1FFFFFFF"/>
-            <corners android:radius="14dp"/>
-            <stroke android:width="1dp" android:color="#26FFFFFF"/>
+            <solid android:color="#171717"/>
+            <corners android:radius="4dp"/>
+            <stroke android:width="1dp" android:color="#3A3A3A"/>
         </shape>
     </item>
 </ripple>

@@ -54,7 +54,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     private static final int REQUEST_NOTIFICATIONS = 7463;
 
     /** Kali-style accent blue used for the prompt, status highlights and liquid-glass tint. */
-    private static final int ACCENT_KALI = 0xFF3D9BFF;
+    private static final int ACCENT_KALI = 0xFFFFFFFF;
     private static final String PREFS = "terminal_pack_session";
     private static final String PREF_BATTERY_PROMPT = "battery_optimization_prompt_shown";
     private static final String PREF_ACKNOWLEDGED = "debian_environment_warning_acknowledged";
@@ -169,8 +169,12 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         setTitle(R.string.terminal_pack_title);
         showBanner();
         Window window = getWindow();
-        window.setStatusBarColor(0xFF000000);
-        window.setNavigationBarColor(0xFF000000);
+        window.setStatusBarColor(Color.BLACK);
+        window.setNavigationBarColor(Color.BLACK);
+        // Terminal mode: hide the status bar and use the entire display. The navigation
+        // bar remains black so Android gesture/navigation controls stay predictable.
+        window.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN);
         // We apply insets ourselves so the keyboard can never yank the whole screen up:
         // only the console shrinks, the pinned prompt bar rides on top of the keyboard.
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
@@ -183,7 +187,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         outputView = findViewById(R.id.terminal_pack_output);
         promptView = findViewById(R.id.terminal_pack_prompt);
         statusView = findViewById(R.id.terminal_pack_status);
-        outputView.setTextColor(0xFFE6F1FF);
+        outputView.setTextColor(0xFFF2F2F2);
         outputView.setTypeface(Typeface.MONOSPACE);
         outputView.setHorizontallyScrolling(true);
         outputView.setIncludeFontPadding(true);
@@ -192,7 +196,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             outputView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         }
         promptView.setTypeface(Typeface.MONOSPACE);
-        promptView.setTextColor(ACCENT_KALI);
+        promptView.setTextColor(Color.WHITE);
         promptView.setOnLongClickListener(v -> {
             showTerminalMenu();
             return true;
@@ -475,7 +479,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             chip.setText(label);
             chip.setTextSize(12f);
             chip.setTypeface(Typeface.MONOSPACE);
-            chip.setTextColor(label.startsWith("■") ? 0xFFEF5350 : 0xFFE6F1FF);
+            chip.setTextColor(0xFFE8E8E8);
             chip.setGravity(android.view.Gravity.CENTER);
             chip.setPadding(dp(14), 0, dp(14), 0);
             chip.setBackgroundResource(R.drawable.terminal_key_bg);
@@ -564,7 +568,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             view.setTag(key[1]);
             view.setTextSize(13f);
             view.setBackgroundResource(R.drawable.terminal_key_bg);
-            view.setTextColor(0xFFE6F1FF);
+            view.setTextColor(0xFFE8E8E8);
             view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             view.setLetterSpacing(0.055f);
             view.setGravity(android.view.Gravity.CENTER);
@@ -714,7 +718,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         String prompt = userHost + ":" + path + "# ";
         SpannableStringBuilder styled = new SpannableStringBuilder(prompt);
         // Kali-style: accent user@host, accent path, white prompt sigil.
-        styled.setSpan(new ForegroundColorSpan(ACCENT_KALI), 0, pathEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(Color.WHITE), 0, pathEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         styled.setSpan(new ForegroundColorSpan(Color.WHITE), pathEnd, prompt.length() - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         promptView.setText(styled);
     }
