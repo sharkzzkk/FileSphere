@@ -205,23 +205,38 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         outputScroll = findViewById(R.id.terminal_pack_scroll);
         View terminalRoot = findViewById(R.id.terminal_pack_root);
         LinearLayout keyStrip = findViewById(R.id.terminal_pack_keys);
+        View bottomChrome = findViewById(R.id.terminal_pack_bottom_chrome);
+        View console = findViewById(R.id.terminal_pack_console);
+        View topBar = findViewById(R.id.terminal_pack_topbar);
         ViewCompat.setOnApplyWindowInsetsListener(terminalRoot, (view, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             androidx.core.graphics.Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > dp(80);
-            int bottomInset = imeVisible ? Math.max(ime.bottom, bars.bottom) : bars.bottom;
-            int leftInset = Math.max(bars.left, ime.left);
-            int rightInset = Math.max(bars.right, ime.right);
-            view.setPadding(leftInset, bars.top, rightInset, bottomInset);
-            // Termux-like: extra keys with keyboard; chips only when keyboard closed
+            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > 80;
+            int imeBottom = imeVisible ? ime.bottom : 0;
+            int navBottom = bars.bottom;
+
+            // Top bar sits under status bar
+            topBar.setPadding(bars.left, bars.top, bars.right, 0);
+
+            // Extra keys only with keyboard; chips only without
             keyStrip.setVisibility(imeVisible ? View.VISIBLE : View.GONE);
             View chipsScroll = findViewById(R.id.terminal_pack_chips_scroll);
             if (chipsScroll != null) {
                 chipsScroll.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
             }
-            if (imeVisible && followOutput) {
-                view.post(this::scrollToEndAfterLayout);
-            }
+
+            // Lift bottom chrome exactly above the IME (or nav bar when closed)
+            int chromeLift = Math.max(imeBottom, imeVisible ? 0 : navBottom);
+            bottomChrome.setTranslationY(-chromeLift);
+            bottomChrome.setPadding(bars.left, 0, bars.right, imeVisible ? 0 : 0);
+
+            // Console leaves room for top bar + bottom chrome + IME
+            bottomChrome.post(() -> {
+                int chromeH = bottomChrome.getHeight();
+                int topH = topBar.getHeight();
+                console.setPadding(bars.left, topH, bars.right, chromeH + chromeLift);
+                if (followOutput) scrollToEndAfterLayout();
+            });
             return insets;
         });
         terminalRoot.post(() -> ViewCompat.requestApplyInsets(terminalRoot));
