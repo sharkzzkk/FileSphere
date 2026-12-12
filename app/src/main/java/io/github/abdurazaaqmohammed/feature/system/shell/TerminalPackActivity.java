@@ -82,6 +82,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     private boolean renderScheduled;
     private boolean forceScrollToBottom = true;
     private boolean followOutput = true;
+    private boolean userDraggingOutput;
     private boolean keyboardAutoShown;
     private String initialCommand;
 
@@ -266,10 +267,26 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             if (b - t != ob - ot && followOutput) scrollToEndAfterLayout();
             if (r - l != or - ol) updateColumns();
         });
+        outputScroll.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                case android.view.MotionEvent.ACTION_MOVE:
+                    userDraggingOutput = true;
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    userDraggingOutput = false;
+                    break;
+            }
+            return false;
+        });
         outputScroll.setOnScrollChangeListener((androidx.core.widget.NestedScrollView.OnScrollChangeListener)
                 (v, x, y, oldX, oldY) -> {
-                    if (y < oldY) followOutput = isScrolledNearBottom();
-                    else if (isScrolledNearBottom()) followOutput = true;
+                    // Only a real finger drag may change follow mode. Keyboard resize,
+                    // transcript relayout and incoming output must never steal the scroll position.
+                    if (userDraggingOutput) {
+                        followOutput = isScrolledNearBottom();
+                    }
                     findViewById(R.id.terminal_pack_bottom).setVisibility(followOutput ? View.GONE : View.VISIBLE);
                 });
         View.OnClickListener focusInput = v -> {
@@ -882,8 +899,16 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         followOutput = follow;
         int previousY = outputScroll.getScrollY();
         outputView.setText(buildTranscript());
-        if (follow) scrollToEndAfterLayout();
-        else outputScroll.post(() -> outputScroll.scrollTo(0, previousY));
+        if (follow) {
+            scrollToEndAfterLayout();
+        } else {
+            // Restore after the new text has been measured; posting immediately after
+            // setText can run before the scroll range is updated and cause a jump to top.
+            outputScroll.post(() -> outputScroll.post(() -> {
+                int maxY = Math.max(0, outputScroll.getChildAt(0).getHeight() - outputScroll.getHeight());
+                outputScroll.scrollTo(0, Math.min(previousY, maxY));
+            }));
+        }
     }
 
     /** Scrolls before the next frame is drawn. Unlike fullScroll() it never moves keyboard focus. */
