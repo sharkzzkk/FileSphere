@@ -1076,7 +1076,7 @@ Layout Inspector
     <string name="menu_add_bookmark">Add to bookmarks</string>
     <string name="menu_swap_panes">Swap panes</string>
     <string name="sidebar_extract">Extract APK</string>
-    <string name="apk_compiler_title">ZIP → APK</string>
+    <string name="apk_compiler_title">ZIP → APK 3.0</string>
     <string name="tool_apk_compiler_subtitle">Choose a ZIP, extract, compile and sign an APK</string>
     <string name="apk_compiler_pick_folder">Choose ZIP for APK</string>
     <string name="apk_compiler_no_folder">No ZIP selected</string>

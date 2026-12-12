@@ -132,12 +132,22 @@ final class TerminalNodeBootstrap {
                   apt-get update && apt-get install -y python3-pip ca-certificates
                 }
                 pip() {
-                  if [ "${1:-}" = "install" ] && [ "${2:-}" = "-u" ]; then shift; set -- "$1" -U "${@:3}"; fi
-                  xfm_ensure_pip && python3 -m pip "$@"
+                  if [ "${1:-}" = "install" ]; then
+                    shift
+                    [ "${1:-}" = "-u" ] && shift
+                    xfm_ensure_pip && python3 -m pip install --break-system-packages "$@"
+                  else
+                    xfm_ensure_pip && python3 -m pip "$@"
+                  fi
                 }
                 pip3() {
-                  if [ "${1:-}" = "install" ] && [ "${2:-}" = "-u" ]; then shift; set -- "$1" -U "${@:3}"; fi
-                  xfm_ensure_pip && python3 -m pip "$@"
+                  if [ "${1:-}" = "install" ]; then
+                    shift
+                    [ "${1:-}" = "-u" ] && shift
+                    xfm_ensure_pip && python3 -m pip install --break-system-packages "$@"
+                  else
+                    xfm_ensure_pip && python3 -m pip "$@"
+                  fi
                 }
 
                 # Creates node_modules/.bin launchers when npm skipped bin links (common on Android/PRoot).
