@@ -135,6 +135,45 @@ final class TerminalNodeBootstrap {
                 # lookup from scripts and fixes fresh Debian rootfs sessions.
                 xfm_install_pip_commands() {
                   mkdir -p /usr/local/bin 2>/dev/null || return 1
+                  cat > /usr/local/bin/xfm-apt-repair <<'XFM_APT_REPAIR'
+#!/bin/bash
+export DEBIAN_FRONTEND=noninteractive
+/usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
+/usr/bin/apt-get -f install -y
+XFM_APT_REPAIR
+                  chmod 0755 /usr/local/bin/xfm-apt-repair
+                  cat > /usr/local/bin/apt-get <<'XFM_APT_GET'
+#!/bin/bash
+repair=0
+for arg in "$@"; do
+  case "$arg" in
+    install|upgrade|dist-upgrade|full-upgrade|--fix-broken) repair=1 ;;
+  esac
+done
+if [ "$repair" -eq 1 ]; then
+  export DEBIAN_FRONTEND=noninteractive
+  /usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
+  /usr/bin/apt-get -f install -y >/dev/null 2>&1 || true
+fi
+exec /usr/bin/apt-get "$@"
+XFM_APT_GET
+                  chmod 0755 /usr/local/bin/apt-get
+                  cat > /usr/local/bin/apt <<'XFM_APT'
+#!/bin/bash
+repair=0
+for arg in "$@"; do
+  case "$arg" in
+    install|upgrade|dist-upgrade|full-upgrade|--fix-broken) repair=1 ;;
+  esac
+done
+if [ "$repair" -eq 1 ]; then
+  export DEBIAN_FRONTEND=noninteractive
+  /usr/bin/dpkg --configure -a >/dev/null 2>&1 || true
+  /usr/bin/apt-get -f install -y >/dev/null 2>&1 || true
+fi
+exec /usr/bin/apt "$@"
+XFM_APT
+                  chmod 0755 /usr/local/bin/apt
                   cat > /usr/local/bin/pip <<'XFM_PIP'
 #!/bin/bash
 set -u
