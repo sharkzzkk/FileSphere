@@ -224,7 +224,9 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
             int safeBottom = TerminalViewportMath.bottomInset(bars.bottom, ime.bottom, imeVisible);
             preserveViewport();
-            keyStrip.setVisibility(imeVisible ? View.VISIBLE : View.GONE);
+            // Deliberately use only the device keyboard. The old CTRL/ALT/arrow
+            // shortcut strip is removed; this avoids duplicate input surfaces.
+            keyStrip.setVisibility(View.GONE);
             findViewById(R.id.terminal_pack_chips_scroll)
                     .setVisibility(imeVisible ? View.GONE : View.VISIBLE);
             terminalRoot.setPadding(bars.left, bars.top, bars.right, safeBottom);
@@ -251,6 +253,13 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         } catch (org.json.JSONException ignored) { }
         commandEdit.setOnKeyListener((v, key, event) -> {
             if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+            // Hardware/physical keyboards can still interrupt a running process
+            // naturally; the in-app CTRL key is intentionally gone.
+            if (event.isCtrlPressed() && key == android.view.KeyEvent.KEYCODE_C
+                    && commandRunning && service != null && service.canAcceptInput()) {
+                sendTerminalInput("\u0003");
+                return true;
+            }
             switch (key) {
                 case android.view.KeyEvent.KEYCODE_TAB:
                     if (commandRunning) { if (service != null && service.canAcceptInput()) sendTerminalInput("\t"); }
@@ -296,7 +305,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             return false;
         });
 
-        findViewById(R.id.terminal_pack_keys).post(this::createKeyStrip);
+        // No in-app shortcut keyboard: input comes exclusively from the Android keyboard.
+        findViewById(R.id.terminal_pack_keys).setVisibility(View.GONE);
         outputScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (b - t != ob - ot || r - l != or - ol) restoreViewportBeforeDraw();
             if (r - l != or - ol) updateColumns();
