@@ -103,9 +103,9 @@ public final class SftpServerActivity extends BaseActivity {
 
     private void requestStartPermissions() {
         if (Build.VERSION.SDK_INT >= 37
-                && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK)
+                && ContextCompat.checkSelfPermission(this, NetworkAccess.PERMISSION)
                 != PackageManager.PERMISSION_GRANTED) {
-            localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK);
+            localNetworkPermission.launch(NetworkAccess.PERMISSION);
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

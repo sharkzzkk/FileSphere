@@ -1,6 +1,7 @@
 package io.github.abdurazaaqmohammed.feature.files;
 
 import io.github.abdurazaaqmohammed.util.misc.ErrorUtil;
+import io.github.abdurazaaqmohammed.feature.files.network.NetworkAccess;
 
 import android.Manifest;
 import android.content.BroadcastReceiver;
@@ -283,8 +284,8 @@ public class FtpController {
             return;
         }
         if (Build.VERSION.SDK_INT >= 37 && ContextCompat.checkSelfPermission(activity,
-                Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
-            activity.permissionLauncher().launch(Manifest.permission.ACCESS_LOCAL_NETWORK);
+                NetworkAccess.PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+            activity.permissionLauncher().launch(NetworkAccess.PERMISSION);
         }
         final SftpServerConfig config;
         try {
