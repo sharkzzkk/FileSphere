@@ -183,6 +183,15 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(false);
 
         commandEdit = findViewById(R.id.terminal_pack_command);
+        // Material themes may inject a filled EditText background even when XML says
+        // transparent. Remove every drawable/tint here so the terminal remains visible
+        // behind the input on all Android versions and theme overlays.
+        commandEdit.setBackground(null);
+        commandEdit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
+        commandEdit.setPadding(0, 0, 0, 0);
+        if (Build.VERSION.SDK_INT >= 26) {
+            commandEdit.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
         initialCommand = getIntent().getStringExtra(EXTRA_INITIAL_COMMAND);
         outputView = findViewById(R.id.terminal_pack_output);
         promptView = findViewById(R.id.terminal_pack_prompt);

@@ -191,7 +191,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:orientation="vertical"
-        android:background="#000000"
+        android:background="@android:color/transparent"
         android:elevation="6dp">
 
         <LinearLayout
@@ -205,7 +205,7 @@
             android:paddingEnd="4dp"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
-            android:background="#0A0A0A">
+            android:background="@android:color/transparent">
 
             <TextView
                 android:id="@+id/terminal_pack_prompt"
@@ -224,6 +224,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
+                android:backgroundTint="@android:color/transparent"
                 android:fontFamily="monospace"
                 android:includeFontPadding="false"
                 android:textColor="#FFFFFF"
