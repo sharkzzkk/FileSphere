@@ -167,17 +167,26 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         });
         setContentView(R.layout.activity_terminal_pack);
         setTitle(R.string.terminal_pack_title);
-        showBanner();
         Window window = getWindow();
+        // Pure black everywhere, exactly like Termux. The window background is black too, so
+        // nothing but our own (single) inset handling can ever show through while the keyboard moves.
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.BLACK));
         window.setStatusBarColor(Color.BLACK);
         window.setNavigationBarColor(Color.BLACK);
-        // Terminal mode: hide the status bar and use the entire display. The navigation
-        // bar remains black so Android gesture/navigation controls stay predictable.
-        window.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        // We apply insets ourselves so the keyboard can never yank the whole screen up:
-        // only the console shrinks, the pinned prompt bar rides on top of the keyboard.
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+        // IMPORTANT: no FLAG_FULLSCREEN. Combined with adjustResize + edge-to-edge it makes the
+        // framework AND our listener both reserve room for the keyboard (the "black screen on top").
+        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        // Like Termux: open the keyboard on start (only once the first-use warning was accepted,
+        // otherwise the dialog would fight the keyboard for focus).
+        final boolean startWithKeyboard = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean(PREF_ACKNOWLEDGED, false);
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                | (startWithKeyboard ? WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                : WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED));
         WindowCompat.setDecorFitsSystemWindows(window, false);
         WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(false);
         WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(false);
@@ -193,10 +202,11 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             commandEdit.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         }
         initialCommand = getIntent().getStringExtra(EXTRA_INITIAL_COMMAND);
+        if (startWithKeyboard) commandEdit.requestFocus();
         outputView = findViewById(R.id.terminal_pack_output);
         promptView = findViewById(R.id.terminal_pack_prompt);
         statusView = findViewById(R.id.terminal_pack_status);
-        outputView.setTextColor(0xFFF2F2F2);
+        outputView.setTextColor(0xFFFFFFFF);
         outputView.setTypeface(Typeface.MONOSPACE);
         outputView.setHorizontallyScrolling(true);
         outputView.setIncludeFontPadding(false);
@@ -205,7 +215,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             outputView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         }
         promptView.setTypeface(Typeface.MONOSPACE);
-        promptView.setTextColor(0xFF00FF00);
+        promptView.setTextColor(0xFFFFFFFF);
         promptView.setOnLongClickListener(v -> {
             showTerminalMenu();
             return true;
@@ -213,31 +223,27 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         updatePrompt("/root");
         outputScroll = findViewById(R.id.terminal_pack_scroll);
         View terminalRoot = findViewById(R.id.terminal_pack_root);
-        LinearLayout keyStrip = findViewById(R.id.terminal_pack_keys);
-        // One inset owner, no translations or console/chrome padding stacks.
-        // adjustResize also requests reliable IME insets on older Android versions;
-        // edge-to-edge keeps the content under our explicit control.
-        ViewCompat.setOnApplyWindowInsetsListener(terminalRoot, (view, insets) -> {
+        // One inset owner. The listener sits on android.R.id.content (the parent of our root) and
+        // consumes everything, so the status bar, navigation bar and keyboard are each counted once.
+        // Only the console shrinks; the extra-keys row rides on top of the keyboard.
+        View contentFrame = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(contentFrame, (view, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             androidx.core.graphics.Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+            // isVisible(ime) is unreliable before Android 11, so also trust a non-zero IME inset.
+            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > 0;
             int safeBottom = TerminalViewportMath.bottomInset(bars.bottom, ime.bottom, imeVisible);
             preserveViewport();
-            // Deliberately use only the device keyboard. The old CTRL/ALT/arrow
-            // shortcut strip is removed; this avoids duplicate input surfaces.
-            keyStrip.setVisibility(View.GONE);
-            // No in-app action chips: commands and paste are done with the device keyboard.
-            findViewById(R.id.terminal_pack_chips_scroll).setVisibility(View.GONE);
             terminalRoot.setPadding(bars.left, bars.top, bars.right, safeBottom);
             restoreViewportBeforeDraw();
             return WindowInsetsCompat.CONSUMED;
         });
         promptView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int max = Math.max(dp(40), findViewById(R.id.terminal_pack_prompt_row).getWidth() * 42 / 100);
+            int max = Math.max(dp(40), findViewById(R.id.terminal_pack_prompt_row).getWidth() * 60 / 100);
             if (promptView.getMaxWidth() != max) promptView.setMaxWidth(max);
         });
-        terminalRoot.post(() -> ViewCompat.requestApplyInsets(terminalRoot));
+        contentFrame.post(() -> ViewCompat.requestApplyInsets(contentFrame));
         runButton = findViewById(R.id.terminal_pack_run);
         lockButton = findViewById(R.id.terminal_pack_lock);
         restartButton = findViewById(R.id.terminal_pack_restart);
@@ -297,6 +303,18 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         restartButton.setOnClickListener(v -> restartSession());
         runButton.setOnClickListener(v -> runCommand());
         commandEdit.addTextChangedListener(modifierWatcher);
+        commandEdit.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable e) {
+                // Typing while scrolled up jumps back to the prompt, like Termux.
+                if (!commandEdit.isFocused() || followOutput || userDraggingOutput) return;
+                followOutput = true;
+                View down = findViewById(R.id.terminal_pack_bottom);
+                if (down != null) down.setVisibility(View.GONE);
+                scrollToEndAfterLayout();
+            }
+        });
         commandEdit.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
                 runCommand();
@@ -305,8 +323,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             return false;
         });
 
-        // No in-app shortcut keyboard: input comes exclusively from the Android keyboard.
-        findViewById(R.id.terminal_pack_keys).setVisibility(View.GONE);
+        // Termux extra-keys (2 rows) above the Android keyboard.
+        createKeyStrip();
         outputScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (b - t != ob - ot || r - l != or - ol) restoreViewportBeforeDraw();
             if (r - l != or - ol) updateColumns();
@@ -448,7 +466,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         }
     }
 
-    private float fontSp = 13f;
+    private float fontSp = 14f;
     private boolean zooming;
     private android.view.ScaleGestureDetector zoom;
     private Boolean chipsRunning;
@@ -456,7 +474,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     private void setUpToolbar() {
-        setFontSize(getSharedPreferences(PREFS, MODE_PRIVATE).getFloat("font_sp", 13f));
+        setFontSize(getSharedPreferences(PREFS, MODE_PRIVATE).getFloat("font_sp", 14f));
         findViewById(R.id.terminal_pack_menu).setOnClickListener(v -> showTerminalMenu());
         findViewById(R.id.terminal_pack_smaller).setOnClickListener(v -> setFontSize(fontSp - 1f));
         findViewById(R.id.terminal_pack_bigger).setOnClickListener(v -> setFontSize(fontSp + 1f));
@@ -494,13 +512,14 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
     }
 
     private void setFontSize(float size) {
-        float next = Math.max(8f, Math.min(24f, size));
+        float next = Math.max(8f, Math.min(32f, size));
         boolean changed = next != fontSp;
         preserveViewport();
         fontSp = next;
         outputView.setTextSize(next);
         promptView.setTextSize(next);
         commandEdit.setTextSize(next);
+        applyBlockCursor();
         restoreViewportBeforeDraw();
         if (!changed) return;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat("font_sp", next).apply();
@@ -508,6 +527,17 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             updateColumns();
             if (!renderScheduled) renderTerminal();
         });
+    }
+
+    /** Termux-style block cursor: one character cell wide (API 29+; older versions keep the XML block). */
+    private void applyBlockCursor() {
+        if (Build.VERSION.SDK_INT < 29 || commandEdit == null) return;
+        android.graphics.drawable.GradientDrawable cursor = new android.graphics.drawable.GradientDrawable();
+        cursor.setColor(0xB3FFFFFF);
+        int width = Math.max(dp(2), Math.round(commandEdit.getPaint().measureText("M")));
+        int height = Math.max(dp(8), commandEdit.getLineHeight());
+        cursor.setSize(width, height);
+        commandEdit.setTextCursorDrawable(cursor);
     }
 
     /** The terminal intentionally has no CTRL-C/Colar action chips. */
@@ -564,36 +594,39 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         firstRow.removeAllViews();
         secondRow.removeAllViews();
         keyViews.clear();
-        // Classic Termux extra-keys (full-width equal cells)
+        // Termux default extra-keys:  ESC / - HOME UP END PGUP  |  TAB CTRL ALT LEFT DOWN RIGHT PGDN
+        // {label, tag, row}
         String[][] keys = {
-                {"ESC", "ESC", "1"}, {"TAB", "TAB", "1"}, {"CTRL", "CTRL", "1"}, {"ALT", "ALT", "1"},
-                {"-", "-", "1"}, {"/", "/", "1"}, {"|", "|", "1"}, {"\\", "\\", "1"},
-                {"HOME", "HOME", "2"}, {"↑", "UP", "2"}, {"END", "END", "2"}, {"PGUP", "PGUP", "2"},
-                {"←", "LEFT", "2"}, {"↓", "DOWN", "2"}, {"→", "RIGHT", "2"}, {"PGDN", "PGDN", "2"}
+                {"ESC", "ESC", "1"}, {"/", "/", "1"}, {"\u2015", "-", "1"}, {"HOME", "HOME", "1"},
+                {"\u2191", "UP", "1"}, {"END", "END", "1"}, {"PGUP", "PGUP", "1"},
+                {"TAB", "TAB", "2"}, {"CTRL", "CTRL", "2"}, {"ALT", "ALT", "2"}, {"\u2190", "LEFT", "2"},
+                {"\u2193", "DOWN", "2"}, {"\u2192", "RIGHT", "2"}, {"PGDN", "PGDN", "2"}
         };
         for (String[] key : keys) {
             TextView view = new TextView(this);
             view.setText(key[0]);
             view.setTag(key[1]);
-            view.setTextSize(12f);
+            view.setTextSize(14f);
             view.setBackgroundResource(R.drawable.terminal_key_bg);
-            view.setTextColor(0xFFDDDDDD);
-            view.setTypeface(Typeface.MONOSPACE);
+            view.setTextColor(0xFFFFFFFF);
+            view.setTypeface(Typeface.DEFAULT_BOLD);
+            view.setAllCaps(false);
+            view.setIncludeFontPadding(false);
             view.setGravity(android.view.Gravity.CENTER);
+            view.setSingleLine(true);
             view.setClickable(true);
-            view.setFocusable(true);
-            view.setMinHeight(dp(44));
-            view.setContentDescription(key[0]);
+            view.setFocusable(false);
+            view.setContentDescription(key[1]);
             LinearLayout row = "1".equals(key[2]) ? firstRow : secondRow;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-            params.setMargins(dp(1), dp(2), dp(1), dp(2));
             row.addView(view, params);
             view.setOnClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
                 onExtraKey((String) v.getTag());
             });
-            if (key[1].equals("UP") || key[1].equals("DOWN") || key[1].equals("LEFT") || key[1].equals("RIGHT")) {
+            if (key[1].equals("UP") || key[1].equals("DOWN") || key[1].equals("LEFT") || key[1].equals("RIGHT")
+                    || key[1].equals("PGUP") || key[1].equals("PGDN")) {
                 repeatWhileHeld(view, key[1]);
             }
             keyViews.add(view);
@@ -711,18 +744,12 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         if ("/root".equals(cwd)) path = "~";
         else if (cwd.startsWith("/root/")) path = "~" + cwd.substring("/root".length());
         else path = cwd;
-        // Keep path short so the input field stays usable on small screens.
-        if (path.length() > 18) {
-            String name = path.substring(path.lastIndexOf('/') + 1);
-            path = "…/" + (name.length() > 15 ? name.substring(0, 14) + "…" : name);
-        }
-        // Termux-style prompt: user@host:path$  (green $ like classic Termux)
-        final String userHost = "root@xfm";
-        String prompt = userHost + ":" + path + "$ ";
+        // Termux default prompt: green working directory, bright-white "$".
+        String prompt = path + " $ ";
         SpannableStringBuilder styled = new SpannableStringBuilder(prompt);
-        int dollar = prompt.length() - 2; // position of '$'
-        styled.setSpan(new ForegroundColorSpan(0xFFAAAAAA), 0, dollar, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        styled.setSpan(new ForegroundColorSpan(0xFF00FF00), dollar, prompt.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(0xFF00CD00), 0, path.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(0xFFFFFFFF), path.length() + 1, path.length() + 2,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         promptView.setText(styled);
     }
 
@@ -730,7 +757,9 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         for (TextView view : keyViews) {
             boolean active = (ctrlSticky && "CTRL".equals(view.getTag()))
                     || (altSticky && "ALT".equals(view.getTag()));
-            view.setTextColor(active ? 0xFF00FF00 : 0xFFDDDDDD);
+            view.setTextColor(active ? 0xFF80DEEA : 0xFFFFFFFF);
+            if (active) view.setBackgroundColor(0xFF7F7F7F);
+            else view.setBackgroundResource(R.drawable.terminal_key_bg);
         }
     }
 
@@ -756,6 +785,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
 
     private void runCommand() {
         if (actionLocked || service == null) return;
+        if (sessionEnded && !shellReady) { restartSession(); return; }
         String command = commandEdit.getText() == null ? "" : commandEdit.getText().toString();
         if (commandRunning && shellReady) {
             if (service.canAcceptInput()) {
@@ -892,7 +922,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             boolean keyEnabled = service != null && shellReady && !actionLocked
                     && (!commandRunning || canSendInput || scrollKey);
             view.setEnabled(keyEnabled);
-            view.setAlpha(keyEnabled ? 1f : 0.35f);
+            view.setAlpha(keyEnabled ? 1f : 0.5f);
         }
     }
 

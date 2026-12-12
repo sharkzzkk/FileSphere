@@ -85,6 +85,7 @@ public final class GradleProjectCompiler {
         mkdirs(toolsDir);
         File androidJar = new File(toolsDir, "android-34.jar");
         if (!(androidJar.isFile() && androidJar.length() > 1024)) {
+            // Prefer a full SDK platform jar; local Termux aapt android.jar may not work with aapt2 link.
             androidJar = ensureTool(androidJar, ANDROID_JAR_URLS, "android.jar (API 34)");
         }
         File ecj = ensureTool(new File(toolsDir, "ecj-3.26.0.jar"), ECJ_URL, "ECJ compiler");
@@ -106,17 +107,20 @@ public final class GradleProjectCompiler {
             try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(compiledRes))) { /* empty */ }
         }
 
+        File manifestForLink = prepareManifestForLink(manifest, spec.packageName, work);
         List<String> link = new ArrayList<>(Arrays.asList(
                 aapt2.getAbsolutePath(), "link",
                 "-o", baseApk.getAbsolutePath(),
                 "-I", androidJar.getAbsolutePath(),
-                "--manifest", manifest.getAbsolutePath(),
+                "--manifest", manifestForLink.getAbsolutePath(),
                 "--java", gen.getAbsolutePath(),
                 "--auto-add-overlay"));
         if (spec.minSdk > 0) { link.add("--min-sdk-version"); link.add(String.valueOf(spec.minSdk)); }
         if (spec.targetSdk > 0) { link.add("--target-sdk-version"); link.add(String.valueOf(spec.targetSdk)); }
         if (spec.versionCode > 0) { link.add("--version-code"); link.add(String.valueOf(spec.versionCode)); }
         if (spec.versionName != null && !spec.versionName.isEmpty()) { link.add("--version-name"); link.add(spec.versionName); }
+        // Helps AGP namespace-only manifests on older aapt2.
+        if (spec.packageName != null && !spec.packageName.isEmpty()) { link.add("--rename-manifest-package"); link.add(spec.packageName); }
         if (compiledRes.isFile() && compiledRes.length() > 22) link.add(compiledRes.getAbsolutePath());
         log("Linkando recursos (aapt2 link)...");
         runAapt2(aapt2, link, work);
@@ -333,7 +337,7 @@ public final class GradleProjectCompiler {
             c.setConnectTimeout(20000); c.setReadTimeout(120000); c.setRequestProperty("User-Agent", "XFileManager");
             code = c.getResponseCode();
         }
-        if (code < 200 || code >= 300) throw new IOException("HTTP " + code + " ao baixar " + url);
+        if (code < 200 || code >= 300) throw new IOException("HTTP " + code + " ao baixar " + url + " (verifique internet/permissão de rede)");
         long total = c.getContentLengthLong();
         try (InputStream in = new BufferedInputStream(c.getInputStream());
              OutputStream os = new BufferedOutputStream(new FileOutputStream(out))) {
@@ -427,6 +431,30 @@ public final class GradleProjectCompiler {
     }
 
     private static boolean hasChildren(File dir){ File[] c=dir.listFiles(); return c!=null && c.length>0; }
+    private static File prepareManifestForLink(File manifest, String pkg, File work) throws Exception {
+        String xml = ProjectSpec.readText(manifest);
+        if (xml == null) xml = "";
+        // If manifest already has package= keep it.
+        if (ProjectSpec.attr(xml, "package") != null) return manifest;
+        if (pkg == null || pkg.trim().isEmpty()) return manifest;
+        String patched = xml;
+        // Insert package attribute into <manifest ...>
+        int i = patched.indexOf("<manifest");
+        if (i >= 0) {
+            int gt = patched.indexOf('>', i);
+            if (gt > i) {
+                String head = patched.substring(i, gt);
+                if (!head.contains("package=")) {
+                    patched = patched.substring(0, i) + head + " package=\"" + pkg + "\"" + patched.substring(gt);
+                }
+            }
+        }
+        if (patched.equals(xml)) return manifest;
+        File out = new File(work, "AndroidManifest.patched.xml");
+        try (FileOutputStream fos = new FileOutputStream(out)) { fos.write(patched.getBytes("UTF-8")); }
+        return out;
+    }
+
     private static void mkdirs(File f) throws IOException { if (!f.mkdirs() && !f.isDirectory()) throw new IOException("mkdir failed: "+f); }
     private static void copy(InputStream is, OutputStream os, byte[] buf) throws IOException { int n; while((n=is.read(buf))>=0) os.write(buf,0,n); }
     private static byte[] readAll(InputStream is) throws IOException { java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream(); byte[] b=new byte[8192]; int n; try(InputStream i=is){ while((n=i.read(b))>=0) bos.write(b,0,n);} return bos.toByteArray(); }

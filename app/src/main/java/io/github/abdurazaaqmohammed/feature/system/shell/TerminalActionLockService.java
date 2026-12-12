@@ -194,6 +194,13 @@ public final class TerminalActionLockService extends Service {
     public boolean isActionLocked() { return actionLocked; }
     public boolean isCommandRunning() { return commandRunning; }
     public String getWorkingDirectory() { return workingDirectory; }
+
+    /** Termux-style prompt echoed before each command: green path, bright-white "$". */
+    private String echoPrompt() {
+        String cwd = workingDirectory == null || workingDirectory.trim().isEmpty() ? "/root" : workingDirectory.trim();
+        String path = "/root".equals(cwd) ? "~" : cwd.startsWith("/root/") ? "~" + cwd.substring("/root".length()) : cwd;
+        return "\u001b[0;32m" + path + "\u001b[0m \u001b[0;97m$\u001b[0m ";
+    }
     public boolean isPtyAvailable() { return ptyAvailable; }
     public boolean canAcceptInput() { return ptyAvailable && commandRunning && interactiveCommandRunning; }
     public boolean isShellReady() { return handshakeReady && isAlive(shellProcess); }
@@ -245,7 +252,7 @@ public final class TerminalActionLockService extends Service {
         lastExitCode = null;
         notifyState();
         synchronized (outputLog) {
-            appendOutput((atLineStart ? "" : "\n") + "$ " + command + "\n");
+            appendOutput((atLineStart ? "" : "\n") + echoPrompt() + command + "\n");
         }
         final BufferedWriter writer = input;
         final Process proc = process;

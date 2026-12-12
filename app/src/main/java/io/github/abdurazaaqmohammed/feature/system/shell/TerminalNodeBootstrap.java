@@ -155,10 +155,10 @@ xfm_apt_fix_owners() {
 }
 
 echo '[APT repair] Auditing broken packages...'
-/usr/bin/dpkg --audit || true
+dpkg --audit || true
 
 echo '[APT repair] Finishing unpacked packages...'
-/usr/bin/dpkg --configure -a --force-confdef --force-confold
+dpkg --configure -a --force-confdef --force-confold
 dpkg_status=$?
 if [ "$dpkg_status" -ne 0 ]; then
   echo "[APT repair] dpkg configure returned $dpkg_status; continuing."
@@ -172,11 +172,25 @@ if [ "$status" -eq 0 ]; then
   exit 0
 fi
 
-echo "[APT repair] First repair attempt failed (exit $status). Retrying with safer dpkg options..."
+echo "[APT repair] First repair attempt failed (exit $status). Tentando desembalar pacotes em cache com wrapper..."
+# This catches the exact case where apt/dpkg fails to lchown .dpkg-new during unpack.
+for deb in /var/cache/apt/archives/*.deb; do
+  [ -f "$deb" ] || continue
+  dpkg --unpack --force-confdef --force-confold --force-overwrite "$deb" 2>/dev/null || true
+done
+dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
+/usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite --fix-broken install -y
+status=$?
+if [ "$status" -eq 0 ]; then
+  echo '[APT repair] OK after cached-deb recovery.'
+  exit 0
+fi
+
+echo "[APT repair] Retry failed (exit $status). Retrying with safer dpkg options..."
 # Retry after clearing stale dpkg updates/temp files that confuse repeated unpack attempts.
 find /var/lib/dpkg/updates -type f -delete 2>/dev/null || true
 find /var/cache/apt/archives/partial -type f -delete 2>/dev/null || true
-/usr/bin/dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
+dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
 /usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite --fix-broken install -y
 status=$?
 if [ "$status" -eq 0 ]; then
@@ -217,7 +231,7 @@ if [ -n "$all_pkgs" ]; then
         rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
       fi
       # create file list
-      dpkg-deb -c "$deb" 2>/dev/null | awk '{print $NF}' | sed 's#^\./##; s#^//#/#; s#/$##' > "/var/lib/dpkg/info/${pkg}.list" 2>/dev/null || true
+      dpkg-deb -c "$deb" 2>/dev/null | awk '{print $NF}' | sed 's#^\\./##; s#^//##; s#/$##' > "/var/lib/dpkg/info/${pkg}.list" 2>/dev/null || true
       # if package missing from dpkg status, register a minimal unpacked entry
       if ! /usr/bin/dpkg-query -W -f='${Status}\n' "$pkg" >/dev/null 2>&1; then
         ver=$(/usr/bin/dpkg-deb -f "$deb" Version 2>/dev/null || echo "")
@@ -251,7 +265,7 @@ if [ -n "$all_pkgs" ]; then
 fi
 find /usr/bin /usr/sbin /usr/lib /usr/share -name '*.dpkg-new' -delete 2>/dev/null || true
 find /var/lib/dpkg/updates -type f -delete 2>/dev/null || true
-/usr/bin/dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
+dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
 /usr/bin/apt-get -o APT::Solver=internal -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite --fix-broken install -y
 status=$?
 if [ "$status" -ne 0 ]; then
@@ -307,6 +321,7 @@ XFM_APT
 # On that specific failure, extract package payload manually and mark it configured.
 REAL=/usr/bin/dpkg
 args=("$@")
+tmpdir="${TMPDIR:-/tmp}"
 
 need_wrap=0
 deb=""
@@ -321,7 +336,7 @@ if [ "$need_wrap" -eq 0 ]; then
   exec "$REAL" "${args[@]}"
 fi
 
-tmpout=$(mktemp "${TMPDIR:-/tmp}/xfm-dpkg.XXXXXX" 2>/dev/null || echo "/tmp/xfm-dpkg.$$")
+tmpout=$(mktemp "$tmpdir/xfm-dpkg.XXXXXX" 2>/dev/null || echo "$tmpdir/xfm-dpkg.$$")
 "$REAL" "${args[@]}" >"$tmpout" 2>&1
 status=$?
 cat "$tmpout"
@@ -330,12 +345,12 @@ if [ "$status" -eq 0 ]; then
   exit 0
 fi
 
-if grep -q "error setting ownership of .*\\.dpkg-new\|unable to stat .*dpkg-new" "$tmpout" 2>/dev/null; then
-  echo "[xfm-dpkg] Detectado erro de ownership/stat no PRoot. Aplicando extração manual..."
+if grep -Eq "error setting ownership of .*\\.dpkg-new|unable to stat .*dpkg-new.*No such file or directory|error processing archive .*dpkg-new" "$tmpout" 2>/dev/null; then
+  echo "[xfm-dpkg] Detectado erro de unpack no PRoot. Aplicando extração manual..."
   pkgs=""
   for a in "${args[@]}"; do
     case "$a" in
-      --unpack|--install|-i|--force-*|--no-*|--auto-deconfigure|--recursive|-R|--status-fd|--status-logger=*) ;;
+      --unpack|--install|-i|--force-*|--no-*|--auto-deconfigure|--recursive|-R|--status-fd|--status-logger=*|--log=*) ;;
       --status-fd=*) ;;
       [0-9]|[0-9][0-9]) ;;
       *.deb) ;;
@@ -344,58 +359,98 @@ if grep -q "error setting ownership of .*\\.dpkg-new\|unable to stat .*dpkg-new"
     esac
   done
   if [ -n "$deb" ] && [ -f "$deb" ]; then
-    pkg_from_deb=$(dpkg-deb -f "$deb" Package 2>/dev/null)
+    pkg_from_deb=$(dpkg-deb -f "$deb" Package 2>/dev/null || true)
     [ -n "$pkg_from_deb" ] && pkgs="$pkgs $pkg_from_deb"
   fi
+  # if apt gave no package names, try to infer from deb filename
+  if [ -z "$(echo "$pkgs" | tr -d ' ')" ] && [ -n "$deb" ]; then
+    base=$(basename "$deb")
+    pkgs="${base%%_*}"
+  fi
+
+  # also recover any .deb args passed directly
+  for a in "${args[@]}"; do
+    case "$a" in
+      *.deb)
+        p=$(dpkg-deb -f "$a" Package 2>/dev/null || true)
+        [ -n "$p" ] && pkgs="$pkgs $p"
+        ;;
+    esac
+  done
+  pkgs=$(printf '%s\n' $pkgs | sed '/^$/d' | sort -u)
+
+  recovered=0
   for pkg in $pkgs; do
     [ -n "$pkg" ] || continue
-    pkg_deb="$deb"
+    pkg_deb=""
+    # prefer matching explicit .deb arg
+    for a in "${args[@]}"; do
+      case "$a" in
+        *.deb)
+          p=$(dpkg-deb -f "$a" Package 2>/dev/null || true)
+          if [ "$p" = "$pkg" ]; then pkg_deb="$a"; break; fi
+          ;;
+      esac
+    done
+    [ -n "$pkg_deb" ] || pkg_deb="$deb"
     if [ -z "$pkg_deb" ] || [ ! -f "$pkg_deb" ]; then
       pkg_deb=$(ls -1t /var/cache/apt/archives/${pkg}_*.deb 2>/dev/null | head -1)
     fi
     if [ -z "$pkg_deb" ] || [ ! -f "$pkg_deb" ]; then
       apt-get -o APT::Solver=internal download "$pkg" >/tmp/xfm-dpkg-dl.log 2>&1 || true
-      pkg_deb=$(ls -1t ./${pkg}_*.deb 2>/dev/null | head -1)
-      if [ -n "$pkg_deb" ] && [ -f "$pkg_deb" ]; then
+      pkg_deb=$(ls -1t ./${pkg}_*.deb /var/cache/apt/archives/${pkg}_*.deb 2>/dev/null | head -1)
+      if [ -n "$pkg_deb" ] && [ -f "$pkg_deb" ] && [ ! -f "/var/cache/apt/archives/$(basename "$pkg_deb")" ]; then
         mkdir -p /var/cache/apt/archives 2>/dev/null || true
         cp -f "$pkg_deb" /var/cache/apt/archives/ 2>/dev/null || true
       fi
     fi
     if [ -n "$pkg_deb" ] && [ -f "$pkg_deb" ]; then
       echo "[xfm-dpkg] Extraindo $(basename "$pkg_deb") em / ..."
-      dpkg-deb -x "$pkg_deb" / 2>/dev/null || true
+      dpkg-deb -x "$pkg_deb" / 2>/tmp/xfm-dpkg-x.err || true
       mkdir -p /var/lib/dpkg/info 2>/dev/null || true
+      mkdir -p /var/lib/dpkg/updates 2>/dev/null || true
+      [ -f /var/lib/dpkg/status ] || : > /var/lib/dpkg/status
       rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
       mkdir -p "/var/lib/dpkg/tmp.$pkg"
       dpkg-deb -e "$pkg_deb" "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
       for f in "/var/lib/dpkg/tmp.$pkg"/*; do
         [ -f "$f" ] || continue
-        base=$(basename "$f")
-        cp -f "$f" "/var/lib/dpkg/info/${pkg}.${base}" 2>/dev/null || true
+        basef=$(basename "$f")
+        cp -f "$f" "/var/lib/dpkg/info/${pkg}.${basef}" 2>/dev/null || true
       done
       rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
-      dpkg-deb -c "$pkg_deb" 2>/dev/null | awk '{print $NF}' | sed 's#^\./##; s#^//#/#; s#/$##' > "/var/lib/dpkg/info/${pkg}.list" 2>/dev/null || true
-      if ! /usr/bin/dpkg-query -W -f='${Status}\n' "$pkg" >/dev/null 2>&1; then
-        ver=$(/usr/bin/dpkg-deb -f "$pkg_deb" Version 2>/dev/null || echo "")
-        arch=$(/usr/bin/dpkg-deb -f "$pkg_deb" Architecture 2>/dev/null || echo "arm64")
-        maint=$(/usr/bin/dpkg-deb -f "$pkg_deb" Maintainer 2>/dev/null || echo "unknown")
-        desc=$(/usr/bin/dpkg-deb -f "$pkg_deb" Description 2>/dev/null | head -1 || echo "$pkg")
-        depends=$(/usr/bin/dpkg-deb -f "$pkg_deb" Depends 2>/dev/null || true)
-        predep=$(/usr/bin/dpkg-deb -f "$pkg_deb" Pre-Depends 2>/dev/null || true)
-        if [ -n "$ver" ]; then
-          printf 'Package: %s\nStatus: install ok unpacked\nPriority: optional\nSection: misc\nInstalled-Size: %s\nMaintainer: %s\nArchitecture: %s\n' "$pkg" "$(/usr/bin/dpkg-deb -f "$pkg_deb" Installed-Size 2>/dev/null || echo 0)" "$maint" "$arch" >> /var/lib/dpkg/status
-          [ -n "$predep" ] && printf 'Pre-Depends: %s\n' "$predep" >> /var/lib/dpkg/status
-          [ -n "$depends" ] && printf 'Depends: %s\n' "$depends" >> /var/lib/dpkg/status
-          printf 'Version: %s\nDescription: %s\n\n' "$ver" "$desc" >> /var/lib/dpkg/status
+      dpkg-deb -c "$pkg_deb" 2>/dev/null | awk '{print $NF}' | sed 's#^\\./##; s#^//##; s#/$##' > "/var/lib/dpkg/info/${pkg}.list" 2>/dev/null || true
+
+      # ensure status entry exists (avoid duplicates)
+      if ! dpkg-query -W -f='${Status}\n' "$pkg" >/dev/null 2>&1; then
+        if ! grep -q "^Package: ${pkg}$" /var/lib/dpkg/status 2>/dev/null; then
+          ver=$(dpkg-deb -f "$pkg_deb" Version 2>/dev/null || echo "")
+          arch=$(dpkg-deb -f "$pkg_deb" Architecture 2>/dev/null || echo "arm64")
+          maint=$(dpkg-deb -f "$pkg_deb" Maintainer 2>/dev/null || echo "unknown")
+          desc=$(dpkg-deb -f "$pkg_deb" Description 2>/dev/null | head -1 || echo "$pkg")
+          depends=$(dpkg-deb -f "$pkg_deb" Depends 2>/dev/null || true)
+          predep=$(dpkg-deb -f "$pkg_deb" Pre-Depends 2>/dev/null || true)
+          size=$(dpkg-deb -f "$pkg_deb" Installed-Size 2>/dev/null || echo 0)
+          if [ -n "$ver" ]; then
+            printf 'Package: %s\nStatus: install ok unpacked\nPriority: optional\nSection: misc\nInstalled-Size: %s\nMaintainer: %s\nArchitecture: %s\n' "$pkg" "$size" "$maint" "$arch" >> /var/lib/dpkg/status
+            [ -n "$predep" ] && printf 'Pre-Depends: %s\n' "$predep" >> /var/lib/dpkg/status
+            [ -n "$depends" ] && printf 'Depends: %s\n' "$depends" >> /var/lib/dpkg/status
+            printf 'Version: %s\nDescription: %s\n\n' "$ver" "$desc" >> /var/lib/dpkg/status
+          fi
         fi
       fi
+
       find /usr/bin /usr/sbin /usr/lib /usr/share -name '*.dpkg-new' -delete 2>/dev/null || true
-      "$REAL" --configure --force-confdef --force-confold "$pkg" >/tmp/xfm-dpkg-cfg.log 2>&1 || true
+      "$REAL" --configure --force-confdef --force-confold --force-depends "$pkg" >/tmp/xfm-dpkg-cfg.log 2>&1 || true
       echo "[xfm-dpkg] $pkg recuperado."
-      rm -f "$tmpout"
-      exit 0
+      recovered=1
     fi
   done
+
+  if [ "$recovered" -eq 1 ]; then
+    rm -f "$tmpout"
+    exit 0
+  fi
   echo "[xfm-dpkg] Não foi possível recuperar automaticamente."
 fi
 rm -f "$tmpout"
@@ -404,7 +459,7 @@ XFM_DPKG
                   chmod 0755 /usr/local/bin/dpkg
                   # Make apt use the wrapper too (apt calls dpkg by configured path).
                   mkdir -p /etc/apt/apt.conf.d 2>/dev/null || true
-                  printf 'Dir::Bin::dpkg "/usr/local/bin/dpkg";\nDpkg::Options { "--force-confdef"; "--force-confold"; "--force-overwrite"; }\n' > /etc/apt/apt.conf.d/99-xfm-proot-fix 2>/dev/null || true
+                  printf 'Dir::Bin::dpkg "/usr/local/bin/dpkg";\nDpkg::Options { "--force-confdef"; "--force-confold"; "--force-overwrite"; }\nAPT::Get::Fix-Broken "true";\n' > /etc/apt/apt.conf.d/99-xfm-proot-fix 2>/dev/null || true
 
                   cat > /usr/local/bin/xfm-apt-force-configure <<'XFM_APT_FORCE'
 #!/bin/bash
@@ -416,6 +471,11 @@ find /var/lib/dpkg/updates -type f -delete 2>/dev/null || true
 find /var/cache/apt/archives/partial -type f -delete 2>/dev/null || true
 # Remove stale .dpkg-new temp files that can trigger ownership errors under PRoot.
 find /usr/bin /usr/sbin /usr/lib /usr/share -name '*.dpkg-new' -delete 2>/dev/null || true
+echo '[APT force] Trying cached .deb recovery via dpkg wrapper...'
+for deb in /var/cache/apt/archives/*.deb; do
+  [ -f "$deb" ] || continue
+  dpkg --unpack --force-confdef --force-confold --force-overwrite "$deb" 2>/dev/null || true
+done
 echo '[APT force] Configuring packages...'
 dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
 echo '[APT force] Retrying broken dependency repair...'
