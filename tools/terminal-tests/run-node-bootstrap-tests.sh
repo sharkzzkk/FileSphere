@@ -9,6 +9,7 @@ mkdir -p "$OUT_DIR/classes"
 printf '[1/2] Compilando smoke test do bootstrap...\n'
 javac -d "$OUT_DIR/classes" \
   "$ROOT_DIR/app/src/main/java/io/github/abdurazaaqmohammed/feature/system/shell/TerminalNodeBootstrap.java" \
+  "$ROOT_DIR/app/src/main/java/io/github/abdurazaaqmohammed/feature/system/shell/ProotConfig.java" \
   "$ROOT_DIR/tools/terminal-tests/TerminalNodeBootstrapSmoke.java"
 
 printf '[2/2] Executando cenários de instalação, cache corrompido e fallback de registry...\n'

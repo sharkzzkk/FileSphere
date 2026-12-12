@@ -20,13 +20,19 @@ public final class TerminalNodeBootstrapSmoke {
         if (!script.contains("policy-rc.d")) throw new AssertionError("Service startup guard missing");
         if (!script.contains("NPM_CONFIG_PREFER_ONLINE=true")) throw new AssertionError("Online npm cache validation missing");
         if (!script.contains("NPM_CONFIG_MAXSOCKETS=4")) throw new AssertionError("npm socket limiting missing");
-        if (!script.contains("preservando node_modules e package-lock.json")) throw new AssertionError("Safe npm retry missing");
+        if (!script.contains("preservando package-lock.json")) throw new AssertionError("Safe npm retry missing");
         if (!script.contains("UV_THREADPOOL_SIZE")) throw new AssertionError("Serialized libuv fs work missing");
         if (!script.contains(TerminalNodeBootstrap.SHIM_PATH)) throw new AssertionError("Guest fs shim path missing");
         if (!script.contains(TerminalNodeBootstrap.DOCTOR_PATH)) throw new AssertionError("Guest doctor path missing");
         if (!script.contains("xfm-npm-doctor")) throw new AssertionError("npm doctor command missing");
         if (!script.contains("xfm-proot-config")) throw new AssertionError("PRoot configuration command missing");
         if (!script.contains("xfm_npm_heal_cache")) throw new AssertionError("Targeted cacache repair missing");
+        if (!script.contains("xfm_ensure_ffmpeg")) throw new AssertionError("FFmpeg lazy installer missing");
+        if (!script.contains("/usr/local/bin/xfm-install-ffmpeg")) throw new AssertionError("FFmpeg installer command missing");
+        if (!script.contains("/usr/local/bin/xfm-ffmpeg-doctor")) throw new AssertionError("FFmpeg doctor command missing");
+        if (!script.contains("ca-certificates ffmpeg")) throw new AssertionError("FFmpeg apt package install missing");
+        if (!script.contains("ffprobe -hide_banner -version")) throw new AssertionError("FFmpeg verification missing");
+        if (!script.contains("Segunda tentativa: force-configure")) throw new AssertionError("FFmpeg retry path missing");
         if (script.contains("rm -f package-lock.json")) throw new AssertionError("Repair must not delete package-lock.json");
         if (script.contains("rm -rf /tmp/xfm-npm-cache")) throw new AssertionError("Repair must not clear the old Android bind cache");
         if (script.contains("rm -rf node_modules &&")) throw new AssertionError("Repair must not remove node_modules by default");
@@ -121,7 +127,7 @@ public final class TerminalNodeBootstrapSmoke {
             if (Files.readAllLines(retryLog, StandardCharsets.UTF_8).size() != 4) {
                 throw new AssertionError("npm repair should make 3 cache attempts + 1 registry fallback: " + Files.readString(retryLog));
             }
-            if (!retryOutput.contains("preservando node_modules e package-lock.json")) {
+            if (!retryOutput.contains("preservando package-lock.json")) {
                 throw new AssertionError("npm retry did not report preservation: " + retryOutput);
             }
             if (!Files.readAllLines(retryLog, StandardCharsets.UTF_8).get(3).contains("registry.npmjs.org")) {

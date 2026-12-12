@@ -131,6 +131,15 @@ final class TerminalNodeBootstrap {
                   export DEBIAN_FRONTEND=noninteractive
                   apt-get update && apt-get install -y python3-pip ca-certificates
                 }
+                # FFmpeg is installed on demand through the PRoot-safe dpkg recovery path.
+                xfm_ensure_ffmpeg() {
+                  if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1 \
+                      && ffmpeg -hide_banner -version >/dev/null 2>&1 \
+                      && ffprobe -hide_banner -version >/dev/null 2>&1; then
+                    return 0
+                  fi
+                  /usr/local/bin/xfm-install-ffmpeg "$@"
+                }
                 # Install real commands as well as shell functions. This survives command
                 # lookup from scripts and fixes fresh Debian rootfs sessions.
                 xfm_install_pip_commands() {
@@ -551,6 +560,100 @@ ls -la /var/lib/dpkg/updates 2>/dev/null | tail -20
 ls -la /var/cache/apt/archives/partial 2>/dev/null | tail -20
 XFM_APT_DOCTOR
                   chmod 0755 /usr/local/bin/xfm-apt-doctor
+                  cat > /usr/local/bin/xfm-install-ffmpeg <<'XFM_FFMPEG'
+#!/bin/bash
+set -u
+export DEBIAN_FRONTEND=noninteractive
+export DEBIAN_PRIORITY=critical
+export APT_LISTCHANGES_FRONTEND=none
+export NEEDRESTART_MODE=a
+log=/var/log/xfm-ffmpeg-install.log
+mkdir -p /var/log /var/cache/apt/archives/partial 2>/dev/null || true
+exec 9>/tmp/xfm-ffmpeg-install.lock 2>/dev/null || true
+if command -v flock >/dev/null 2>&1; then
+  flock -n 9 2>/dev/null || { echo '[FFmpeg] Outra instalação já está em andamento.'; exit 0; }
+fi
+run_logged() {
+  echo "[FFmpeg] $*" | tee -a "$log"
+  "$@" >>"$log" 2>&1
+}
+ffmpeg_ok() {
+  command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1 \
+    && ffmpeg -hide_banner -version >/dev/null 2>&1 \
+    && ffprobe -hide_banner -version >/dev/null 2>&1
+}
+if ffmpeg_ok; then
+  echo '[FFmpeg] Já instalado e funcional.'
+  ffmpeg -hide_banner -version 2>&1 | head -1
+  exit 0
+fi
+
+echo '[FFmpeg] Preparando o dpkg/PRoot...'
+mkdir -p /etc/dpkg/dpkg.cfg.d /etc/apt/apt.conf.d 2>/dev/null || true
+printf 'force-unsafe-io\nforce-confdef\nforce-confold\n' > /etc/dpkg/dpkg.cfg.d/99-xfm-proot 2>/dev/null || true
+policy_backup=''
+if [ -e /usr/sbin/policy-rc.d ]; then
+  policy_backup="$(mktemp /tmp/xfm-policy-rc.d.XXXXXX 2>/dev/null || true)"
+  [ -n "$policy_backup" ] && cp -f /usr/sbin/policy-rc.d "$policy_backup" 2>/dev/null || true
+fi
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d 2>/dev/null || true
+chmod 0755 /usr/sbin/policy-rc.d 2>/dev/null || true
+cleanup() {
+  if [ -n "$policy_backup" ] && [ -f "$policy_backup" ]; then
+    cp -f "$policy_backup" /usr/sbin/policy-rc.d 2>/dev/null || true
+    rm -f "$policy_backup"
+  elif [ -z "$policy_backup" ]; then
+    rm -f /usr/sbin/policy-rc.d 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+# Use the real apt binary here; the interactive apt wrapper invokes this script.
+run_logged /usr/bin/dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
+run_logged /usr/local/bin/xfm-apt-repair || true
+run_logged /usr/bin/apt-get -o APT::Solver=internal update || true
+install_ffmpeg() {
+  run_logged /usr/bin/apt-get -o APT::Solver=internal \
+    -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+    -o Dpkg::Options::=--force-overwrite install -y --no-install-recommends \
+    ca-certificates ffmpeg
+}
+install_ffmpeg || true
+if ! ffmpeg_ok; then
+  echo '[FFmpeg] Segunda tentativa: force-configure + reparo de dependências.' | tee -a "$log"
+  /usr/local/bin/xfm-apt-force-configure >>"$log" 2>&1 || true
+  run_logged /usr/bin/apt-get -o APT::Solver=internal update || true
+  install_ffmpeg || true
+fi
+if ! ffmpeg_ok; then
+  echo '[FFmpeg] Falha: ffmpeg/ffprobe não ficaram funcionais.' | tee -a "$log"
+  echo '[FFmpeg] Diagnóstico: xfm-ffmpeg-doctor' | tee -a "$log"
+  echo '[FFmpeg] Log: /var/log/xfm-ffmpeg-install.log' | tee -a "$log"
+  exit 1
+fi
+hash -r 2>/dev/null || true
+echo '[FFmpeg] Instalação concluída.'
+ffmpeg -hide_banner -version 2>&1 | head -1
+ffprobe -hide_banner -version 2>&1 | head -1
+exit 0
+XFM_FFMPEG
+                  chmod 0755 /usr/local/bin/xfm-install-ffmpeg
+                  cat > /usr/local/bin/xfm-ffmpeg-doctor <<'XFM_FFMPEG_DOCTOR'
+#!/bin/bash
+set +e
+echo '=== FFmpeg ==='
+command -v ffmpeg || true
+ffmpeg -hide_banner -version 2>&1 | head -3 || true
+command -v ffprobe || true
+ffprobe -hide_banner -version 2>&1 | head -3 || true
+echo '=== Debian ==='
+dpkg --print-architecture 2>&1 || true
+apt-cache policy ffmpeg ca-certificates 2>&1 || true
+dpkg --audit 2>&1 || true
+echo '=== Últimas linhas do instalador ==='
+tail -80 /var/log/xfm-ffmpeg-install.log 2>/dev/null || true
+XFM_FFMPEG_DOCTOR
+                  chmod 0755 /usr/local/bin/xfm-ffmpeg-doctor
                   cat > /usr/local/bin/pip <<'XFM_PIP'
 #!/bin/bash
 set -u
@@ -618,6 +721,13 @@ XFM_DOCTOR
                 }
                 xfm-pip-doctor() {
                   /usr/local/bin/xfm-pip-doctor
+                }
+                xfm-install-ffmpeg() {
+                  /usr/local/bin/xfm-install-ffmpeg "$@"
+                  hash -r 2>/dev/null || true
+                }
+                xfm-ffmpeg-doctor() {
+                  /usr/local/bin/xfm-ffmpeg-doctor
                 }
 
                 # Creates node_modules/.bin launchers when npm skipped bin links (common on Android/PRoot).
