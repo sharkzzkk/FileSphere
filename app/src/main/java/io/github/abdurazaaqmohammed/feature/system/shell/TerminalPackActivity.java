@@ -221,8 +221,10 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             androidx.core.graphics.Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > 80;
-            int imeBottom = imeVisible ? ime.bottom : 0;
-            int navBottom = bars.bottom;
+            // Some keyboards report IME visibility before a non-zero bottom inset.
+            // Always reserve the larger safe area; never leave a black/interactive gap.
+            int imeBottom = imeVisible ? Math.max(ime.bottom, bars.bottom) : 0;
+            int navBottom = Math.max(0, bars.bottom);
 
             // Top bar sits under status bar
             topBar.setPadding(bars.left, bars.top, bars.right, 0);
@@ -235,16 +237,30 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
             }
 
             // Lift bottom chrome exactly above the IME (or nav bar when closed)
-            int chromeLift = Math.max(imeBottom, imeVisible ? 0 : navBottom);
+            int chromeLift = imeVisible ? imeBottom : navBottom;
+            chromeLift = Math.max(0, chromeLift);
             bottomChrome.setTranslationY(-chromeLift);
-            bottomChrome.setPadding(bars.left, 0, bars.right, imeVisible ? 0 : 0);
+            // Keep only safe horizontal gesture insets. Do not accumulate padding
+            // every time the keyboard animates or changes orientation.
+            bottomChrome.setPadding(Math.max(0, bars.left), 0, Math.max(0, bars.right), 0);
 
             // Console leaves room for top bar + bottom chrome + IME
-            bottomChrome.post(() -> {
-                int chromeH = bottomChrome.getHeight();
-                int topH = topBar.getHeight();
-                console.setPadding(bars.left, topH, bars.right, chromeH + chromeLift);
-                if (followOutput) scrollToEndAfterLayout();
+            bottomChrome.postOnAnimation(() -> {
+                int chromeH = Math.max(0, bottomChrome.getHeight());
+                int topH = Math.max(0, topBar.getHeight());
+                console.setPadding(Math.max(0, bars.left), topH,
+                        Math.max(0, bars.right), chromeH + chromeLift);
+                console.requestLayout();
+                // A second frame is needed when the IME changes key-strip visibility.
+                bottomChrome.postOnAnimation(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        int measured = Math.max(0, bottomChrome.getHeight());
+                        console.setPadding(Math.max(0, bars.left), Math.max(0, topBar.getHeight()),
+                                Math.max(0, bars.right), measured + chromeLift);
+                        console.requestLayout();
+                        if (followOutput) scrollToEndAfterLayout();
+                    }
+                });
             });
             return insets;
         });
@@ -917,6 +933,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
 
     @Override
     public void onOutput(String text) {
+        if (text == null || outputView == null || outputScroll == null
+                || isFinishing() || (Build.VERSION.SDK_INT >= 17 && isDestroyed())) return;
         if ("\u0000CLEAR\u0000".equals(text)) {
             screen.reset();
             renderHandler.removeCallbacks(renderRunnable);
@@ -936,7 +954,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
 
     private void renderTerminal() {
         renderScheduled = false;
-        if (outputView == null) return;
+        if (outputView == null || outputScroll == null
+                || isFinishing() || (Build.VERSION.SDK_INT >= 17 && isDestroyed())) return;
         // Do not destroy a text selection the user is making; draw once it is dismissed.
         if (outputView.hasSelection()) {
             renderScheduled = true;
@@ -957,6 +976,7 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
 
     /** Restores a scroll offset once the re-rendered transcript has been measured; never jumps to top. */
     private void restoreScrollAfterLayout(int targetY) {
+        if (outputScroll == null) return;
         outputScroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 outputScroll.getViewTreeObserver().removeOnPreDrawListener(this);
@@ -973,6 +993,8 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
 
     /** Scrolls before the next frame is drawn. Unlike fullScroll() it never moves keyboard focus. */
     private void scrollToEndAfterLayout() {
+        if (outputScroll == null || isFinishing()
+                || (Build.VERSION.SDK_INT >= 17 && isDestroyed())) return;
         outputScroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 outputScroll.getViewTreeObserver().removeOnPreDrawListener(this);

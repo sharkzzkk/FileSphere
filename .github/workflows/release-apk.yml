@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag to receive the APK
         required: true
-        default: v1.1.6
+        default: v1.1.10
   push:
     tags:
       - 'v*'
