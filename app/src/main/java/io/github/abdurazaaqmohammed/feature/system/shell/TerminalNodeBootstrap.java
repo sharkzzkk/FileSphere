@@ -301,6 +301,119 @@ fi
 exec /usr/bin/apt-get -o APT::Solver=internal "$@"
 XFM_APT
                   chmod 0755 /usr/local/bin/apt
+                  cat > /usr/local/bin/dpkg <<'XFM_DPKG'
+#!/bin/bash
+# Wrapper for PRoot: dpkg can fail with "error setting ownership of '...dpkg-new': No such file or directory"
+# when lchown is translated oddly. If that happens during unpack/install, extract manually.
+REAL=/usr/bin/dpkg
+args=("$@")
+out=""
+status=0
+
+run_real() {
+  "$REAL" "${args[@]}"
+}
+
+# Capture output for unpack/install operations to detect ownership failure.
+need_wrap=0
+deb=""
+for a in "${args[@]}"; do
+  case "$a" in
+    --unpack|-i|--install) need_wrap=1 ;;
+    *.deb) deb="$a" ;;
+  esac
+done
+
+if [ "$need_wrap" -eq 0 ]; then
+  exec "$REAL" "${args[@]}"
+fi
+
+tmpout=$(mktemp "${TMPDIR:-/tmp}/xfm-dpkg.XXXXXX" 2>/dev/null || echo "/tmp/xfm-dpkg.$$" )
+"$REAL" "${args[@]}" >"$tmpout" 2>&1
+status=$?
+cat "$tmpout"
+if [ "$status" -eq 0 ]; then
+  rm -f "$tmpout"
+  exit 0
+fi
+
+if grep -q "error setting ownership of .*\\.dpkg-new" "$tmpout" 2>/dev/null; then
+  echo "[xfm-dpkg] Detectado erro de ownership no PRoot. Aplicando extração manual..."
+  # find deb from args or from /var/cache/apt/archives for packages being configured
+  pkgs=""
+  for a in "${args[@]}"; do
+    case "$a" in
+      --unpack|--install|-i|--force-*|--no-*|--auto-deconfigure|--recursive|-R) ;;
+      *.deb) ;;
+      -*) ;;
+      *) pkgs="$pkgs $a" ;;
+    esac
+  done
+  # if deb file was passed directly
+  if [ -n "$deb" ] && [ -f "$deb" ]; then
+    pkgs="$pkgs $(dpkg-deb -f "$deb" Package 2>/dev/null)"
+  fi
+  # try to map from recent apt archives when no deb arg
+  if [ -z "$deb" ]; then
+    # pick newest debs touched recently
+    :
+  fi
+  for pkg in $pkgs; do
+    [ -n "$pkg" ] || continue
+    pkg_deb="$deb"
+    if [ -z "$pkg_deb" ] || [ ! -f "$pkg_deb" ]; then
+      pkg_deb=$(ls -1t /var/cache/apt/archives/${pkg}_*.deb 2>/dev/null | head -1)
+    fi
+    if [ -z "$pkg_deb" ] || [ ! -f "$pkg_deb" ]; then
+      apt-get -o APT::Solver=internal download "$pkg" >/tmp/xfm-dpkg-dl.log 2>&1 || true
+      pkg_deb=$(ls -1t ./${pkg}_*.deb 2>/dev/null | head -1)
+      if [ -n "$pkg_deb" ] && [ -f "$pkg_deb" ]; then
+        mkdir -p /var/cache/apt/archives 2>/dev/null || true
+        cp -f "$pkg_deb" /var/cache/apt/archives/ 2>/dev/null || true
+      fi
+    fi
+    if [ -n "$pkg_deb" ] && [ -f "$pkg_deb" ]; then
+      echo "[xfm-dpkg] Extraindo $(basename "$pkg_deb") em / ..."
+      dpkg-deb -x "$pkg_deb" / 2>/dev/null || true
+      mkdir -p /var/lib/dpkg/info 2>/dev/null || true
+      rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
+      mkdir -p "/var/lib/dpkg/tmp.$pkg"
+      dpkg-deb -e "$pkg_deb" "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
+      for f in "/var/lib/dpkg/tmp.$pkg"/*; do
+        [ -f "$f" ] || continue
+        base=$(basename "$f")
+        cp -f "$f" "/var/lib/dpkg/info/${pkg}.${base}" 2>/dev/null || true
+      done
+      rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
+      dpkg-deb -c "$pkg_deb" 2>/dev/null | awk '{print $NF}' | sed 's#^\./##; s#^//#/#; s#/$##' > "/var/lib/dpkg/info/${pkg}.list" 2>/dev/null || true
+      if ! /usr/bin/dpkg-query -W -f='${Status}\n' "$pkg" >/dev/null 2>&1; then
+        ver=$(/usr/bin/dpkg-deb -f "$pkg_deb" Version 2>/dev/null || echo "")
+        arch=$(/usr/bin/dpkg-deb -f "$pkg_deb" Architecture 2>/dev/null || echo "arm64")
+        maint=$(/usr/bin/dpkg-deb -f "$pkg_deb" Maintainer 2>/dev/null || echo "unknown")
+        desc=$(/usr/bin/dpkg-deb -f "$pkg_deb" Description 2>/dev/null | head -1 || echo "$pkg")
+        depends=$(/usr/bin/dpkg-deb -f "$pkg_deb" Depends 2>/dev/null || true)
+        predep=$(/usr/bin/dpkg-deb -f "$pkg_deb" Pre-Depends 2>/dev/null || true)
+        if [ -n "$ver" ]; then
+          printf 'Package: %s\nStatus: install ok unpacked\nPriority: optional\nSection: misc\nInstalled-Size: %s\nMaintainer: %s\nArchitecture: %s\n' "$pkg" "$(/usr/bin/dpkg-deb -f "$pkg_deb" Installed-Size 2>/dev/null || echo 0)" "$maint" "$arch" >> /var/lib/dpkg/status
+          [ -n "$predep" ] && printf 'Pre-Depends: %s\n' "$predep" >> /var/lib/dpkg/status
+          [ -n "$depends" ] && printf 'Depends: %s\n' "$depends" >> /var/lib/dpkg/status
+          printf 'Version: %s\nDescription: %s\n\n' "$ver" "$desc" >> /var/lib/dpkg/status
+        fi
+      fi
+      find /usr/bin /usr/sbin /usr/lib /usr/share -name '*.dpkg-new' -delete 2>/dev/null || true
+      "$REAL" --configure --force-confdef --force-confold "$pkg" >/tmp/xfm-dpkg-cfg.log 2>&1 || true
+      echo "[xfm-dpkg] $pkg recuperado."
+      rm -f "$tmpout"
+      exit 0
+    fi
+  done
+  echo "[xfm-dpkg] Não foi possível recuperar automaticamente."
+fi
+rm -f "$tmpout"
+exit $status
+XFM_DPKG
+                  chmod 0755 /usr/local/bin/dpkg
+
                   cat > /usr/local/bin/xfm-apt-force-configure <<'XFM_APT_FORCE'
 #!/bin/bash
 export DEBIAN_FRONTEND=noninteractive
