@@ -123,6 +123,17 @@ final class TerminalNodeBootstrap {
                   export NPM_CONFIG_INSTALL_LINKS=false
                 }
 
+                # Python/pip are lazy: the first pip command installs Debian's pip package,
+                # so `pip install -U yt-dlp` works even on a fresh terminal.
+                xfm_ensure_pip() {
+                  command -v python3 >/dev/null 2>&1 || { apt-get update && apt-get install -y python3; } || return $?
+                  python3 -m pip --version >/dev/null 2>&1 && return 0
+                  export DEBIAN_FRONTEND=noninteractive
+                  apt-get update && apt-get install -y python3-pip ca-certificates
+                }
+                pip() { xfm_ensure_pip && python3 -m pip "$@"; }
+                pip3() { xfm_ensure_pip && python3 -m pip "$@"; }
+
                 # Creates node_modules/.bin launchers when npm skipped bin links (common on Android/PRoot).
                 xfm_npm_fix_bins() {
                   [ -d node_modules ] || return 0

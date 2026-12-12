@@ -134,9 +134,12 @@ public class ApkCompilerActivity extends BaseActivity {
             buildBtn.setEnabled(false);
         } else {
             folderPathTv.setText(projectDir.getAbsolutePath());
-            if (!isLikelyProject(projectDir)) {
+            if (isGradleSourceProject(projectDir)) {
+                statusTv.setText(R.string.apk_compiler_gradle_project);
+                buildBtn.setEnabled(false);
+            } else if (!isLikelyProject(projectDir)) {
                 statusTv.setText(R.string.apk_compiler_not_project);
-                buildBtn.setEnabled(true); // let them try anyway
+                buildBtn.setEnabled(false);
             } else {
                 statusTv.setText(R.string.apk_compiler_ready);
                 buildBtn.setEnabled(true);
@@ -146,6 +149,13 @@ public class ApkCompilerActivity extends BaseActivity {
         if (outputApk != null && outputApk.exists()) {
             outputTv.setText(getString(R.string.apk_compiler_output, outputApk.getAbsolutePath()));
         }
+    }
+
+    private boolean isGradleSourceProject(File dir) {
+        return dir != null && dir.isDirectory()
+                && (new File(dir, "settings.gradle").isFile() || new File(dir, "settings.gradle.kts").isFile())
+                && new File(dir, "app").isDirectory()
+                && (new File(dir, "app/build.gradle").isFile() || new File(dir, "app/build.gradle.kts").isFile());
     }
 
     private boolean isLikelyProject(File dir) {
@@ -287,6 +297,10 @@ public class ApkCompilerActivity extends BaseActivity {
     private void startBuild() {
         if (projectDir == null || !projectDir.isDirectory()) {
             Toast.makeText(this, R.string.apk_compiler_no_folder, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (isGradleSourceProject(projectDir)) {
+            Toast.makeText(this, R.string.apk_compiler_gradle_project, Toast.LENGTH_LONG).show();
             return;
         }
         File manifest = new File(projectDir, "AndroidManifest.xml");
