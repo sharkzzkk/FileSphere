@@ -89,12 +89,14 @@ bot restart meubot
 bot stop meubot        # para e desliga o reinício automático
 ```
 
+Os dados persistentes ficam na pasta pública `/storage/emulated/0/bot/database`. Na primeira execução, o supervisor copia automaticamente os dados antigos de `.shark`, `/root/.shark` e `/root/.xfm/bots` sem apagar a origem. Assim sessões, comandos e logs existentes continuam disponíveis.
+
 Outro comando pode ser informado depois do nome: `bot start meubot node index.js` ou `bot start api "npm run prod"`. O bot roda com stdin vazio; por isso, faça o pareamento ou qualquer passo que peça digitação com `npm start` em primeiro plano antes de usar `bot start`.
 
 Comportamento do supervisor:
 
 - Reinicia o processo quando ele sai, com espera crescente de 2 s até 60 s. Se o bot cair 8 vezes seguidas em menos de 30 s cada, o reinício é pausado e `bot list` mostra **falhou**; corrija o erro e use `bot start` de novo.
-- Grava a saída em `/root/.xfm/bots/<nome>/log`. Acima de 5 MB, guarda os últimos 512 KB em `log.1` e recomeça o log.
+- Grava estado, comandos, sessões e logs em `/storage/emulated/0/bot/database/<nome>/` (incluindo `log`, `cmd`, `dir`, `enabled` e estado do processo). Acima de 5 MB, guarda os últimos 512 KB em `log.1` e recomeça o log.
 - Bots ativos voltam sozinhos (`bot resume`) quando a sessão é reaberta, inclusive se o Android encerrar o serviço por falta de memória. **End session** para os bots, mas eles continuam ativos e voltam na próxima sessão; use `bot stop` para desligar de vez.
 
 Enquanto houver um bot ativo ou um comando em execução, o serviço mantém a CPU e o Wi‑Fi acordados (a notificação mostra **CPU ativa**). Com o terminal ocioso e sem bots, o aparelho volta a economizar energia normalmente. No primeiro `bot start`, o app pede para ignorar a otimização de bateria; sem essa permissão, alguns fabricantes ainda pausam o app com a tela desligada.
