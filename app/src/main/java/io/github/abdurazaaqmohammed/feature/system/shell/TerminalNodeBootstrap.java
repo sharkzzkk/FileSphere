@@ -205,6 +205,24 @@ broken_pkgs=$(/usr/bin/dpkg --audit 2>/dev/null | awk '/^Package /{print $2} /is
 # Also include packages that apt says it will install to satisfy broken deps.
 plan_pkgs=$(/usr/bin/apt-get -s -o APT::Solver=internal --fix-broken install 2>/dev/null | awk '/^Inst /{print $2}' | sort -u)
 all_pkgs=$(printf '%s\n%s\n' "$broken_pkgs" "$plan_pkgs" | sed '/^$/d' | sort -u)
+
+# Special case: perl unpack fails in PRoot but files can be extracted manually.
+if echo "$all_pkgs" | grep -q '^perl$' || /usr/bin/dpkg --audit 2>/dev/null | grep -q ' perl'; then
+  deb=$(ls -1t /var/cache/apt/archives/perl_*.deb 2>/dev/null | head -1)
+  if [ -n "$deb" ] && [ -f "$deb" ]; then
+    echo "[APT repair] Aplicando recuperação específica para perl (PRoot ownership)..."
+    dpkg --unpack --force-confdef --force-confold --force-overwrite "$deb" 2>/dev/null || true
+    dpkg --configure perl --force-confdef --force-confold --force-depends 2>/dev/null || true
+    # If configure still left perl unusable, force status as installed (files already extracted).
+    st=$(dpkg-query -W -f='${Status}' perl 2>/dev/null || true)
+    if ! echo "$st" | grep -q "install ok installed"; then
+      if [ -f /var/lib/dpkg/info/perl.list ]; then
+        echo "[APT repair] Forçando perl como installed (fallback PRoot)."
+        awk -v pkg="perl" 'BEGIN{RS=""; ORS="\n\n"} {block=$0; if (block ~ "(^|\n)Package: "pkg"(\n|$)") { gsub(/(^|\n)Status:[^\n]*/, "\nStatus: install ok installed", block); sub(/^\n/, "", block); print block; next } print block }' /var/lib/dpkg/status > /var/lib/dpkg/status.xfm 2>/dev/null && mv /var/lib/dpkg/status.xfm /var/lib/dpkg/status || true
+      fi
+    fi
+  fi
+fi
 if [ -n "$all_pkgs" ]; then
   for pkg in $all_pkgs; do
     deb=""
@@ -421,17 +439,21 @@ if grep -Eq "error setting ownership of .*\\.dpkg-new|unable to stat .*dpkg-new.
       rm -rf "/var/lib/dpkg/tmp.$pkg" 2>/dev/null || true
       dpkg-deb -c "$pkg_deb" 2>/dev/null | awk '{print $NF}' | sed 's#^\\./##; s#^//##; s#/$##' > "/var/lib/dpkg/info/${pkg}.list" 2>/dev/null || true
 
-      # ensure status entry exists (avoid duplicates)
-      if ! dpkg-query -W -f='${Status}\n' "$pkg" >/dev/null 2>&1; then
-        if ! grep -q "^Package: ${pkg}$" /var/lib/dpkg/status 2>/dev/null; then
-          ver=$(dpkg-deb -f "$pkg_deb" Version 2>/dev/null || echo "")
-          arch=$(dpkg-deb -f "$pkg_deb" Architecture 2>/dev/null || echo "arm64")
-          maint=$(dpkg-deb -f "$pkg_deb" Maintainer 2>/dev/null || echo "unknown")
-          desc=$(dpkg-deb -f "$pkg_deb" Description 2>/dev/null | head -1 || echo "$pkg")
-          depends=$(dpkg-deb -f "$pkg_deb" Depends 2>/dev/null || true)
-          predep=$(dpkg-deb -f "$pkg_deb" Pre-Depends 2>/dev/null || true)
-          size=$(dpkg-deb -f "$pkg_deb" Installed-Size 2>/dev/null || echo 0)
-          if [ -n "$ver" ]; then
+      # ensure status entry exists / is usable
+      cur_status=$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)
+      if [ -z "$cur_status" ] || echo "$cur_status" | grep -Eq '(not-installed|config-files|half-installed|half-configured|unpacked|triggers-pending)'; then
+        ver=$(dpkg-deb -f "$pkg_deb" Version 2>/dev/null || echo "")
+        arch=$(dpkg-deb -f "$pkg_deb" Architecture 2>/dev/null || echo "arm64")
+        maint=$(dpkg-deb -f "$pkg_deb" Maintainer 2>/dev/null || echo "unknown")
+        desc=$(dpkg-deb -f "$pkg_deb" Description 2>/dev/null | head -1 || echo "$pkg")
+        depends=$(dpkg-deb -f "$pkg_deb" Depends 2>/dev/null || true)
+        predep=$(dpkg-deb -f "$pkg_deb" Pre-Depends 2>/dev/null || true)
+        size=$(dpkg-deb -f "$pkg_deb" Installed-Size 2>/dev/null || echo 0)
+        if [ -n "$ver" ]; then
+          if grep -q "^Package: ${pkg}$" /var/lib/dpkg/status 2>/dev/null; then
+            awk -v pkg="$pkg" 'BEGIN{RS=""; ORS="\n\n"} {block=$0; if (block ~ "(^|\n)Package: "pkg"(\n|$)") next; print block}' /var/lib/dpkg/status > /var/lib/dpkg/status.xfm 2>/dev/null && mv /var/lib/dpkg/status.xfm /var/lib/dpkg/status || true
+          fi
+          if ! grep -q "^Package: ${pkg}$" /var/lib/dpkg/status 2>/dev/null; then
             printf 'Package: %s\nStatus: install ok unpacked\nPriority: optional\nSection: misc\nInstalled-Size: %s\nMaintainer: %s\nArchitecture: %s\n' "$pkg" "$size" "$maint" "$arch" >> /var/lib/dpkg/status
             [ -n "$predep" ] && printf 'Pre-Depends: %s\n' "$predep" >> /var/lib/dpkg/status
             [ -n "$depends" ] && printf 'Depends: %s\n' "$depends" >> /var/lib/dpkg/status
@@ -442,6 +464,14 @@ if grep -Eq "error setting ownership of .*\\.dpkg-new|unable to stat .*dpkg-new.
 
       find /usr/bin /usr/sbin /usr/lib /usr/share -name '*.dpkg-new' -delete 2>/dev/null || true
       "$REAL" --configure --force-confdef --force-confold --force-depends "$pkg" >/tmp/xfm-dpkg-cfg.log 2>&1 || true
+      # PRoot fallback: if configure didn't mark installed but files were extracted, mark installed to unblock deps.
+      st2=$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)
+      if ! echo "$st2" | grep -q "install ok installed"; then
+        if [ -f "/var/lib/dpkg/info/${pkg}.list" ]; then
+          echo "[xfm-dpkg] Forçando status installed para $pkg (fallback PRoot)."
+          awk -v pkg="$pkg" 'BEGIN{RS=""; ORS="\n\n"} {block=$0; if (block ~ "(^|\n)Package: "pkg"(\n|$)") { gsub(/(^|\n)Status:[^\n]*/, "\nStatus: install ok installed", block); sub(/^\n/, "", block); print block; next } print block }' /var/lib/dpkg/status > /var/lib/dpkg/status.xfm 2>/dev/null && mv /var/lib/dpkg/status.xfm /var/lib/dpkg/status || true
+        fi
+      fi
       echo "[xfm-dpkg] $pkg recuperado."
       recovered=1
     fi
@@ -476,6 +506,15 @@ for deb in /var/cache/apt/archives/*.deb; do
   [ -f "$deb" ] || continue
   dpkg --unpack --force-confdef --force-confold --force-overwrite "$deb" 2>/dev/null || true
 done
+# Specific PRoot case: perl unpack ownership failure leaves dependents blocked.
+if ls /var/cache/apt/archives/perl_*.deb >/dev/null 2>&1; then
+  for deb in /var/cache/apt/archives/perl_*.deb; do
+    [ -f "$deb" ] || continue
+    dpkg --unpack --force-confdef --force-confold --force-overwrite "$deb" 2>/dev/null || true
+    dpkg --configure perl --force-confdef --force-confold --force-depends 2>/dev/null || true
+    break
+  done
+fi
 echo '[APT force] Configuring packages...'
 dpkg --configure -a --force-confdef --force-confold --force-overwrite || true
 echo '[APT force] Retrying broken dependency repair...'

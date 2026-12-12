@@ -223,22 +223,54 @@ public final class TerminalPackActivity extends BaseActivity implements Terminal
         updatePrompt("/root");
         outputScroll = findViewById(R.id.terminal_pack_scroll);
         View terminalRoot = findViewById(R.id.terminal_pack_root);
-        // One inset owner. The listener sits on android.R.id.content (the parent of our root) and
-        // consumes everything, so the status bar, navigation bar and keyboard are each counted once.
-        // Only the console shrinks; the extra-keys row rides on top of the keyboard.
+        // Keyboard handling that cannot double count. Some ROMs (MIUI...) resize the window for
+        // adjustResize AND report IME insets, so adding the IME inset again leaves a huge black gap.
+        // Instead we measure what REALLY covers the bottom of our content: the part of the content
+        // frame that lies below the visible display frame (keyboard + navigation bar).
+        final int[] sideInsets = new int[3]; // left, top, right
+        final int[] imeInsetBottom = new int[1];
+        final boolean[] imeVisible = new boolean[1];
+        final Runnable applyPadding = () -> {
+            View frame = findViewById(android.R.id.content);
+            if (frame == null || frame.getHeight() == 0) return;
+            int[] loc = new int[2];
+            frame.getLocationOnScreen(loc);
+            android.graphics.Rect visible = new android.graphics.Rect();
+            frame.getWindowVisibleDisplayFrame(visible);
+            int overlap = Math.max(0, loc[1] + frame.getHeight() - visible.bottom);
+            // On some Xiaomi/MIUI configs the visible-frame delta is 0 while IME insets are reported.
+            // Use IME inset only as fallback to avoid the "keyboard covers terminal / black gap" cases.
+            int bottom = overlap;
+            if (bottom <= 0 && imeVisible[0]) bottom = imeInsetBottom[0];
+            // If overlap looks like nav-bar-only (keyboard hidden), don't reserve it.
+            if (!imeVisible[0] && overlap > 0 && overlap <= dp(96)) bottom = 0;
+            // Never reserve more than ~70% of screen for bottom inset (guards bogus values).
+            int maxBottom = Math.max(0, frame.getHeight() * 7 / 10);
+            if (bottom > maxBottom) bottom = overlap > 0 ? Math.min(overlap, maxBottom) : 0;
+            if (bottom < 0) bottom = 0;
+            if (terminalRoot.getPaddingBottom() == bottom && terminalRoot.getPaddingTop() == sideInsets[1]
+                    && terminalRoot.getPaddingLeft() == sideInsets[0] && terminalRoot.getPaddingRight() == sideInsets[2]) return;
+            preserveViewport();
+            terminalRoot.setPadding(sideInsets[0], sideInsets[1], sideInsets[2], bottom);
+            restoreViewportBeforeDraw();
+        };
         View contentFrame = findViewById(android.R.id.content);
         ViewCompat.setOnApplyWindowInsetsListener(contentFrame, (view, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                    WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout());
+            androidx.core.graphics.Insets sides = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             androidx.core.graphics.Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            // isVisible(ime) is unreliable before Android 11, so also trust a non-zero IME inset.
-            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > 0;
-            int safeBottom = TerminalViewportMath.bottomInset(bars.bottom, ime.bottom, imeVisible);
-            preserveViewport();
-            terminalRoot.setPadding(bars.left, bars.top, bars.right, safeBottom);
-            restoreViewportBeforeDraw();
+            int navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            sideInsets[0] = Math.max(bars.left, sides.left);
+            sideInsets[1] = bars.top;
+            sideInsets[2] = Math.max(bars.right, sides.right);
+            imeVisible[0] = insets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > 0;
+            // IME inset may include nav bar on some devices; keep only keyboard portion when visible.
+            imeInsetBottom[0] = imeVisible[0] ? Math.max(0, ime.bottom - navBottom) : 0;
+            applyPadding.run();
             return WindowInsetsCompat.CONSUMED;
         });
+        contentFrame.getViewTreeObserver().addOnGlobalLayoutListener(applyPadding::run);
         promptView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int max = Math.max(dp(40), findViewById(R.id.terminal_pack_prompt_row).getWidth() * 60 / 100);
             if (promptView.getMaxWidth() != max) promptView.setMaxWidth(max);
