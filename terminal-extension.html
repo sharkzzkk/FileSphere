@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terminal Extension — Documentação Técnica | FileSphere</title>
+  <meta name="description" content="Documentação técnica do Terminal Extension do FileSphere: Debian/PRoot, Bash/PTY, APT, Node.js/npm, Python, compatibilidade com bots de WhatsApp, supervisor bot e troubleshooting.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="FileSphere - Início">
+        <img class="brand-logo" src="./assets/logo.png" alt="Logo do FileSphere">
+        <div>
+          <span class="brand-name">FileSphere</span>
+          <span class="brand-tag">Documentação oficial do projeto</span>
+        </div>
+      </a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="./index.html">Visão geral</a>
+        <a class="active" href="./terminal-extension.html">Terminal Extension</a>
+        <a href="./site.html">Publicação do site</a>
+        <a href="https://github.com/sharkzzkk/X-File-Manager" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container docs-layout">
+    <aside class="docs-aside" aria-label="Sumário">
+      <h4>Sumário</h4>
+      <a href="#visao-geral">Visão geral</a>
+      <a href="#sistemas">Sistemas</a>
+      <a href="#compatibilidade">Compatibilidade</a>
+      <a href="#bots-whatsapp">Bots de WhatsApp</a>
+      <a href="#arquitetura">Arquitetura</a>
+      <a href="#instalacao">Instalação e bootstrap</a>
+      <a href="#comandos">Comandos</a>
+      <a href="#node-npm">Node.js e npm</a>
+      <a href="#python">Python</a>
+      <a href="#bot">Supervisor bot</a>
+      <a href="#armazenamento">Armazenamento</a>
+      <a href="#ui">Interface e controles</a>
+      <a href="#seguranca">Segurança e limites</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+      <a href="#referencia">Referência de arquivos</a>
+    </aside>
+
+    <div class="docs-content">
+      <section class="doc-block" id="visao-geral">
+        <div class="section-kicker">Documentação técnica</div>
+        <h2>Terminal Extension</h2>
+        <p>
+          O <strong>Terminal Extension</strong> é o ambiente Linux embutido no FileSphere. Ele executa um sistema <strong>Debian Trixie (slim)</strong>
+          em espaço de usuário por meio de <strong>PRoot</strong>, com shell <strong>Bash</strong> persistente, suporte a <strong>PTY</strong> e interface no estilo Termux.
+        </p>
+        <p>
+          O objetivo do módulo é permitir uso real no Android: instalar pacotes via APT, rodar Node.js/npm, executar scripts Python,
+          trabalhar com projetos no armazenamento do dispositivo e manter bots/serviços com logs e reinício.
+        </p>
+        <div class="note">
+          <strong>Escopo realista:</strong> o terminal executa processos Linux dentro do ambiente PRoot. Ele não é uma VM completa e não concede root ao Android.
+          A compatibilidade de projetos depende do código, das dependências e de bibliotecas nativas usadas.
+        </div>
+      </section>
+
+      <section class="doc-block" id="sistemas">
+        <div class="section-kicker">Sistemas</div>
+        <h2>Sistemas que compõem o terminal</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Sistema</th>
+                <th>Função</th>
+                <th>Detalhes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Debian Trixie</strong></td>
+                <td>Base do ambiente Linux</td>
+                <td>Rootfs baixada no primeiro uso, instalada no armazenamento privado do app.</td>
+              </tr>
+              <tr>
+                <td><strong>PRoot</strong></td>
+                <td>Execução em user-space</td>
+                <td>Permite rodar o ambiente Debian sem root no Android; traduz operações de processo/filesystem.</td>
+              </tr>
+              <tr>
+                <td><strong>Bash persistente</strong></td>
+                <td>Shell de comandos</td>
+                <td>Sessão mantida pelo serviço; preserva diretório de trabalho (<code>cd</code>) entre comandos.</td>
+              </tr>
+              <tr>
+                <td><strong>PTY</strong></td>
+                <td>Interatividade real</td>
+                <td>Suporta entrada interativa e <code>Ctrl+C</code> para processos em primeiro plano quando disponível.</td>
+              </tr>
+              <tr>
+                <td><strong>APT + shim <code>pkg</code></strong></td>
+                <td>Gerenciamento de pacotes</td>
+                <td><code>pkg</code> mapeia comandos comuns para <code>apt-get</code> (Debian), sem usar repositórios Termux.</td>
+              </tr>
+              <tr>
+                <td><strong>Bootstrap Node/npm</strong></td>
+                <td>Execução de projetos JS</td>
+                <td>Prepara runtime, cache, retries e ajustes para <code>npm install</code>/<code>npm start</code> em PRoot/Android.</td>
+              </tr>
+              <tr>
+                <td><strong>Supervisor <code>bot</code></strong></td>
+                <td>Processos em background</td>
+                <td>Inicia, para, reinicia, lista e acompanha logs de bots/serviços fora da sessão interativa.</td>
+              </tr>
+              <tr>
+                <td><strong>Action Lock</strong></td>
+                <td>Controle de sessão</td>
+                <td>Notificação foreground para bloquear/liberar entrada e encerrar a sessão com segurança.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-block" id="compatibilidade">
+        <div class="section-kicker">Compatibilidade</div>
+        <h2>Matriz de compatibilidade</h2>
+        <p>A tabela abaixo resume o que é suportado/compatível no Terminal Extension. Itens marcados como “Depende” variam conforme dependências nativas, ABI e permissões.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tecnologia / uso</th>
+                <th>Status</th>
+                <th>Comando base</th>
+                <th>Observações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Node.js</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>node --version</code></td>
+                <td>Runtime no ambiente Debian; bootstrap automático no primeiro uso.</td>
+              </tr>
+              <tr>
+                <td><strong>npm (install/start/run)</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>npm install</code> / <code>npm start</code></td>
+                <td>Fluxo ajustado para PRoot/Android (cache, retry, no-bin-links por padrão, fix de bins, auto-install no start quando necessário).</td>
+              </tr>
+              <tr>
+                <td><strong>Python 3</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg install python3</code></td>
+                <td>Instalação via APT. Bom para scripts, automações e bots em Python.</td>
+              </tr>
+              <tr>
+                <td><strong>pip</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg install python3-pip</code></td>
+                <td>Use <code>pip install -r requirements.txt</code> no projeto. Pacotes nativos dependem de wheels/build disponível.</td>
+              </tr>
+              <tr>
+                <td><strong>Bots de WhatsApp (Node.js / Baileys)</strong></td>
+                <td><span class="badge">Compatível</span></td>
+                <td><code>npm install</code> + <code>npm start</code></td>
+                <td>Funciona como projeto Node normal. Pareamento (QR/código) deve ser feito em primeiro plano. Depois pode usar <code>bot start</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Bots de WhatsApp (Python)</strong></td>
+                <td><span class="badge">Compatível</span></td>
+                <td><code>python3 main.py</code></td>
+                <td>Compatibilidade depende da biblioteca do bot e de suas dependências (websocket, selenium, etc.).</td>
+              </tr>
+              <tr>
+                <td><strong>Git</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg install git</code></td>
+                <td>Para clonar/copiar projetos e gerenciar código.</td>
+              </tr>
+              <tr>
+                <td><strong>FFmpeg</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg install ffmpeg</code></td>
+                <td>Comum em bots de mídia/stickers/conversão.</td>
+              </tr>
+              <tr>
+                <td><strong>yt-dlp</strong></td>
+                <td><span class="badge solid">Suportado</span></td>
+                <td><code>pkg install yt-dlp</code></td>
+                <td>Disponível via pacotes Debian.</td>
+              </tr>
+              <tr>
+                <td><strong>Servidores/APIs leves</strong></td>
+                <td><span class="badge">Compatível</span></td>
+                <td><code>node server.js</code> / <code>python3 app.py</code></td>
+                <td>Útil para testes e serviços locais. Exposição externa depende de rede/porta/configuração.</td>
+              </tr>
+              <tr>
+                <td><strong>Módulos nativos (.node / C libs)</strong></td>
+                <td><span class="badge">Depende</span></td>
+                <td>varia por projeto</td>
+                <td>Podem falhar por restrições do Android (ex.: <code>dlopen</code> namespace), ABI ou dependências ausentes.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="doc-block" id="bots-whatsapp">
+        <div class="section-kicker">Caso de uso</div>
+        <h2>Compatibilidade com bots de WhatsApp</h2>
+        <p>
+          O Terminal Extension pode rodar bots de WhatsApp que funcionem em Linux/Debian, principalmente projetos <strong>Node.js</strong> (ex.: Baileys)
+          e também projetos <strong>Python</strong>, desde que as dependências sejam compatíveis com o ambiente.
+        </p>
+
+        <h3>Fluxo recomendado (Node.js / Baileys)</h3>
+        <ol>
+          <li>Abra o terminal e instale pacotes necessários (Node, git, ffmpeg etc.).</li>
+          <li>Entre na pasta do bot (preferencialmente em <code>/root</code> ou no storage).</li>
+          <li>Rode <code>npm install</code>.</li>
+          <li>Rode <code>npm start</code> em primeiro plano para fazer pareamento (QR/código).</li>
+          <li>Depois do bot conectado, use <code>bot start &lt;nome&gt;</code> para manter em segundo plano.</li>
+          <li>Acompanhe com <code>bot logs &lt;nome&gt; -f</code>.</li>
+        </ol>
+
+        <pre><code>pkg update
+pkg install nodejs npm git ffmpeg python3
+
+cd /storage/emulated/0/bot
+npm install
+npm start
+
+# quando já estiver pareado
+bot start botzap
+bot list
+bot logs botzap -f</code></pre>
+
+        <h3>O que normalmente funciona bem</h3>
+        <ul class="clean-list">
+          <li><strong>Bots Node.js com dependências JS puras</strong> (ou nativas compatíveis).</li>
+          <li><strong>Baileys</strong> e bibliotecas similares de WhatsApp Web.</li>
+          <li><strong>FFmpeg</strong> para stickers, áudio e conversões de mídia.</li>
+          <li><strong>Logs e reinício automático</strong> via <code>bot</code>.</li>
+        </ul>
+
+        <h3>Pontos de atenção</h3>
+        <ul class="clean-list">
+          <li><strong>Pareamento interativo:</strong> QR/código deve ser feito no modo interativo (primeiro plano).</li>
+          <li><strong>Dependências nativas:</strong> módulos como canvas/binários específicos podem falhar no Android por restrições de <code>dlopen</code>/namespace ou ABI.</li>
+          <li><strong>Bateria/segundo plano:</strong> alguns fabricantes encerram apps em background. O FileSphere usa serviço foreground, mas a política do sistema pode variar.</li>
+          <li><strong>Armazenamento compartilhado:</strong> se <code>npm install</code> falhar por symlink/permissão no <code>/storage/emulated/0</code>, copie o projeto para <code>/root</code>.</li>
+        </ul>
+      </section>
+
+      <section class="doc-block" id="arquitetura">
+        <div class="section-kicker">Arquitetura</div>
+        <h2>Arquitetura interna</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Componente</th><th>Arquivo principal</th><th>Responsabilidade</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>UI do terminal</strong></td>
+                <td><code>TerminalPackActivity.java</code></td>
+                <td>Renderiza a tela estilo Termux, captura comandos, atalhos, teclas (CTRL/ESC/TAB/setas), scroll e menu.</td>
+              </tr>
+              <tr>
+                <td><strong>Serviço da sessão</strong></td>
+                <td><code>TerminalActionLockService.java</code></td>
+                <td>Mantém processo shell, notificação Action Lock, estado da sessão, execução, wake/wifi locks e ciclo de vida.</td>
+              </tr>
+              <tr>
+                <td><strong>Protocolo de shell</strong></td>
+                <td><code>ShellProtocol.java</code></td>
+                <td>Escapa comandos, monta frames, detecta comandos interativos e gerencia marcadores de status.</td>
+              </tr>
+              <tr>
+                <td><strong>Bootstrap da rootfs</strong></td>
+                <td><code>DebianRootfsManager.java</code></td>
+                <td>Baixa/verifica SHA-256/extrai a imagem Debian no armazenamento privado com instalação em staging.</td>
+              </tr>
+              <tr>
+                <td><strong>Ambiente PRoot</strong></td>
+                <td><code>ProotEnv.java</code></td>
+                <td>Prepara variáveis/argumentos/montagens para executar o Debian via PRoot.</td>
+              </tr>
+              <tr>
+                <td><strong>Bootstrap Node/npm</strong></td>
+                <td><code>TerminalNodeBootstrap.java</code></td>
+                <td>Define helpers de ambiente para npm/node (cache, retries, reparo, auto-install no start/run, fix de bins).</td>
+              </tr>
+              <tr>
+                <td><strong>Supervisor de bots</strong></td>
+                <td><code>assets/terminal/xfm_bot.sh</code></td>
+                <td>Gerencia processos em background com logs, restart, status e retomada.</td>
+              </tr>
+              <tr>
+                <td><strong>Shim/diagnóstico npm</strong></td>
+                <td><code>assets/terminal/xfm_npm_fs_shim.cjs</code>, <code>xfm_npm_doctor.cjs</code></td>
+                <td>Mitiga problemas de filesystem no PRoot e fornece diagnóstico.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-block" id="instalacao">
+        <div class="section-kicker">Instalação</div>
+        <h2>Primeira inicialização e bootstrap</h2>
+        <p>Na primeira abertura do Terminal Extension, o app prepara a rootfs Debian automaticamente.</p>
+        <ol>
+          <li>Consulta a imagem <code>debian:trixie-slim</code> no registry (Docker Hub/OCI).</li>
+          <li>Seleciona a camada compatível com a ABI do dispositivo.</li>
+          <li>Valida tamanho e hash SHA-256 informado.</li>
+          <li>Extrai em área temporária (staging).</li>
+          <li>Publica a instalação apenas após conclusão bem-sucedida.</li>
+        </ol>
+        <div class="note muted-note">
+          <strong>Armazenamento:</strong> a rootfs e pacotes ficam no armazenamento privado do app. Limpar dados do app ou desinstalar remove o ambiente.
+        </div>
+      </section>
+
+      <section class="doc-block" id="comandos">
+        <div class="section-kicker">Operação</div>
+        <h2>Comandos e operação</h2>
+        <h3>Pacotes (APT via <code>pkg</code>)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Comando</th><th>Equivalente</th><th>Uso</th></tr></thead>
+            <tbody>
+              <tr><td><code>pkg update</code></td><td><code>apt-get update</code></td><td>Atualiza índices de pacotes</td></tr>
+              <tr><td><code>pkg install &lt;pacote&gt;</code></td><td><code>apt-get install -y &lt;pacote&gt;</code></td><td>Instala pacotes</td></tr>
+              <tr><td><code>pkg upgrade</code></td><td><code>apt-get upgrade -y</code></td><td>Atualiza pacotes</td></tr>
+              <tr><td><code>pkg search &lt;termo&gt;</code></td><td>APT search</td><td>Busca pacotes</td></tr>
+              <tr><td><code>pkg remove &lt;pacote&gt;</code></td><td>APT remove</td><td>Remove pacote</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Exemplos úteis</h3>
+        <pre><code># Base para bots e automações
+pkg update
+pkg install nodejs npm python3 python3-pip git ffmpeg curl
+
+# Projeto Node.js
+cd /storage/emulated/0/meu-projeto
+npm install
+npm start
+
+# Projeto Python
+cd /storage/emulated/0/meu-script
+pip install -r requirements.txt
+python3 main.py</code></pre>
+      </section>
+      <section class="doc-block" id="node-npm">
+        <div class="section-kicker">Runtime</div>
+        <h2>Node.js e npm</h2>
+        <p>O Terminal Extension foi adaptado para melhorar a confiabilidade do Node/npm em Android/PRoot.</p>
+
+        <h3>O que o sistema faz</h3>
+        <ul class="clean-list">
+          <li>Bootstrap do runtime Node/npm no primeiro uso (<code>node</code>, <code>npm</code>, <code>npx</code>).</li>
+          <li>Usa cache local configurado para o ambiente XFM.</li>
+          <li>Executa <code>npm install</code> com flags seguras para mobile (sem audit/fund/progress, com prefer-online).</li>
+          <li>Usa <strong><code>--no-bin-links</code> por padrão</strong> para evitar falhas comuns de symlink em PRoot/storage.</li>
+          <li>Faz retry e reparo de cache em caso de falha (incluindo limpeza de <code>_cacache</code> quando necessário).</li>
+          <li>Gera launchers em <code>node_modules/.bin</code> quando bin-links não são criados (para scripts funcionarem).</li>
+          <li>No <code>npm start</code>/<code>npm run</code>, verifica dependências ausentes e tenta auto-instalar quando necessário.</li>
+        </ul>
+
+        <h3>Variáveis úteis</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variável</th><th>Função</th></tr></thead>
+            <tbody>
+              <tr><td><code>XFM_NPM_BIN_LINKS=1</code></td><td>Força criação de bin links (quando o ambiente suportar bem).</td></tr>
+              <tr><td><code>XFM_NPM_ATTEMPTS</code></td><td>Controla tentativas de instalação.</td></tr>
+              <tr><td><code>XFM_NPM_THREADS</code></td><td>Controla threads de operações que usam o shim (conservador por padrão).</td></tr>
+              <tr><td><code>XFM_NPM_CACHE_DIR</code></td><td>Define diretório de cache do npm.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="note">
+          <strong>Comportamento esperado:</strong> se <code>node_modules</code> estiver faltando e o projeto tiver dependências, <code>npm start</code> pode disparar instalação automática antes de iniciar o script.
+        </div>
+      </section>
+
+      <section class="doc-block" id="python">
+        <div class="section-kicker">Runtime</div>
+        <h2>Python</h2>
+        <p>O Python é suportado via pacotes Debian instalados no próprio terminal. Isso permite rodar scripts, automações, APIs e bots em Python.</p>
+
+        <pre><code>pkg update
+pkg install python3 python3-pip python3-venv
+
+python3 --version
+pip3 --version
+
+# exemplo com venv
+cd /root/meu-projeto
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+python main.py</code></pre>
+
+        <h3>Boas práticas para Python no terminal</h3>
+        <ul class="clean-list">
+          <li>Prefira <code>/root</code> para ambientes virtuais e dependências com compilação nativa.</li>
+          <li>Use <code>python3 -m venv</code> para isolar dependências por projeto.</li>
+          <li>Para bots longos, use o supervisor <code>bot</code> (ex.: <code>bot start meu-bot "python3 main.py"</code>).</li>
+        </ul>
+      </section>
+
+      <section class="doc-block" id="bot">
+        <div class="section-kicker">Background</div>
+        <h2>Supervisor <code>bot</code></h2>
+        <p>O comando <code>bot</code> gerencia processos longos fora da sessão interativa (útil para bots de WhatsApp, APIs e workers).</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Comando</th><th>Descrição</th></tr></thead>
+            <tbody>
+              <tr><td><code>bot start &lt;nome&gt; [comando...]</code></td><td>Inicia processo em background (padrão: <code>npm start</code>)</td></tr>
+              <tr><td><code>bot stop &lt;nome&gt;</code></td><td>Para o processo e desliga restart automático</td></tr>
+              <tr><td><code>bot restart &lt;nome&gt;</code></td><td>Reinicia o processo</td></tr>
+              <tr><td><code>bot list</code></td><td>Lista bots, estado, PID e informações de execução</td></tr>
+              <tr><td><code>bot logs &lt;nome&gt; [-n N] [-f]</code></td><td>Mostra logs (com <code>-f</code> acompanha em tempo real)</td></tr>
+              <tr><td><code>bot rm &lt;nome&gt;</code></td><td>Para e remove o bot do supervisor</td></tr>
+              <tr><td><code>bot resume</code></td><td>Retoma bots ativos</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code>cd /root/meu-bot
+npm start                 # pareamento/login inicial (interativo)
+bot start meu-bot         # background
+bot logs meu-bot -f       # acompanhar
+bot stop meu-bot          # parar</code></pre>
+
+        <div class="note muted-note">
+          <strong>Observação:</strong> processos supervisionados rodam com stdin não interativo. Se o bot pedir QR/código/senha, faça esse passo antes com <code>npm start</code> ou <code>python3 main.py</code> no primeiro plano.
+        </div>
+      </section>
+
+      <section class="doc-block" id="armazenamento">
+        <div class="section-kicker">Filesystem</div>
+        <h2>Armazenamento e caminhos</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Caminho</th><th>Uso</th><th>Recomendação</th></tr></thead>
+            <tbody>
+              <tr><td><code>/root</code></td><td>Home do ambiente Debian</td><td>Melhor local para instalar deps, compilar e rodar projetos</td></tr>
+              <tr><td><code>/storage/emulated/0/bot/database</code></td><td>Dados persistentes do supervisor</td><td>Estado, sessões, comandos e logs de todos os bots</td></tr>
+              <tr><td><code>/storage/emulated/0</code></td><td>Armazenamento interno do Android</td><td>Bom para acessar seus arquivos; pode ter limitações de symlink/permissão</td></tr>
+              <tr><td><code>/sdcard</code></td><td>Alias do storage (quando disponível)</td><td>Uso prático para navegação</td></tr>
+              <tr><td><code>/usr/local/bin</code></td><td>Binários/shims do ambiente</td><td>Onde ficam <code>pkg</code> e <code>bot</code></td></tr>
+              <tr><td><code>/usr/local/lib/xfm</code></td><td>Helpers internos XFM</td><td>Shim/doctor do npm e suporte ao runtime</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-block" id="ui">
+        <div class="section-kicker">Interface</div>
+        <h2>Interface e controles</h2>
+        <p>A interface do Terminal Extension foi projetada para uso mobile com aparência inspirada no Termux (tema escuro/console) e atalhos de teclado.</p>
+        <ul class="clean-list">
+          <li><strong>Barra de atalhos:</strong> ESC, TAB, CTRL, ALT, setas, HOME/END, PGUP/PGDN.</li>
+          <li><strong>Chips rápidos:</strong> comandos comuns como <code>ls -la</code>, <code>cd ..</code>, <code>clear</code>, <code>npm start</code>, <code>bot list</code>.</li>
+          <li><strong>Menu da sessão:</strong> limpar, bloquear/desbloquear ações, reiniciar sessão, copiar, colar.</li>
+          <li><strong>PTY/interativo:</strong> suporte a entrada e interrupção de processos (Ctrl+C) quando PTY está ativo.</li>
+        </ul>
+        <div class="note muted-note">
+          <strong>Limitação de renderização:</strong> a UI é um terminal simplificado (ANSI básico). Programas com TUI complexa (ex.: <code>vim</code>, <code>htop</code> em alguns modos, <code>tmux</code>) podem não renderizar perfeitamente.
+        </div>
+      </section>
+
+      <section class="doc-block" id="seguranca">
+        <div class="section-kicker">Segurança</div>
+        <h2>Segurança e limites</h2>
+        <ul class="clean-list">
+          <li><strong>Sem root no Android:</strong> o PRoot não concede privilégios root reais do sistema.</li>
+          <li><strong>Isolamento do app:</strong> a rootfs e pacotes ficam no diretório privado do aplicativo.</li>
+          <li><strong>Permissões:</strong> acesso a <code>/storage</code> depende das permissões concedidas ao app.</li>
+          <li><strong>Compatibilidade nativa:</strong> bibliotecas nativas podem não funcionar em todos os dispositivos por ABI/namespace Android.</li>
+          <li><strong>Background:</strong> processos longos dependem de políticas de bateria do fabricante.</li>
+          <li><strong>Rede e pacotes:</strong> instale apenas pacotes e scripts de fontes confiáveis.</li>
+        </ul>
+      </section>
+
+      <section class="doc-block" id="troubleshooting">
+        <div class="section-kicker">Suporte</div>
+        <h2>Troubleshooting</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Problema</th><th>Causa comum</th><th>Ação recomendada</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><code>npm install</code> falha no storage</td>
+                <td>Limitações de symlink/permissão em <code>/storage/emulated/0</code></td>
+                <td>Copiar projeto para <code>/root</code> e instalar lá.</td>
+              </tr>
+              <tr>
+                <td><code>npm start</code> não inicia</td>
+                <td>Dependências ausentes / script inexistente</td>
+                <td>Verificar <code>package.json</code>, rodar <code>npm install</code> e ler logs.</td>
+              </tr>
+              <tr>
+                <td>Erro de módulo nativo (<code>.node</code> / dlopen)</td>
+                <td>Binário incompatível com Android/namespace/ABI</td>
+                <td>Usar alternativa JS pura, recompilar no ambiente compatível ou ajustar o projeto.</td>
+              </tr>
+              <tr>
+                <td>Bot fecha ao sair do app</td>
+                <td>Otimização de bateria / processo morto pelo sistema</td>
+                <td>Usar <code>bot start</code>, permitir execução em background e desativar restrição de bateria para o app.</td>
+              </tr>
+              <tr>
+                <td><code>pkg update</code> falha</td>
+                <td>Sem internet/DNS/horário incorreto</td>
+                <td>Testar rede, verificar DNS/data/hora e tentar novamente.</td>
+              </tr>
+              <tr>
+                <td>Comando interativo não responde</td>
+                <td>PTY indisponível ou modo de execução</td>
+                <td>Reiniciar sessão; usar <code>tty &lt;comando&gt;</code> quando necessário.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-block" id="referencia">
+        <div class="section-kicker">Referência</div>
+        <h2>Arquivos de referência (código)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Área</th><th>Arquivo</th></tr></thead>
+            <tbody>
+              <tr><td>UI do terminal</td><td><code>app/src/main/java/.../feature/system/shell/TerminalPackActivity.java</code></td></tr>
+              <tr><td>Serviço de sessão</td><td><code>app/src/main/java/.../feature/system/shell/TerminalActionLockService.java</code></td></tr>
+              <tr><td>Protocolo shell</td><td><code>app/src/main/java/.../feature/system/shell/ShellProtocol.java</code></td></tr>
+              <tr><td>Bootstrap Debian</td><td><code>app/src/main/java/.../feature/system/shell/DebianRootfsManager.java</code></td></tr>
+              <tr><td>Ambiente PRoot</td><td><code>app/src/main/java/.../feature/system/shell/ProotEnv.java</code></td></tr>
+              <tr><td>Bootstrap Node/npm</td><td><code>app/src/main/java/.../feature/system/shell/TerminalNodeBootstrap.java</code></td></tr>
+              <tr><td>Supervisor de bots</td><td><code>app/src/main/assets/terminal/xfm_bot.sh</code></td></tr>
+              <tr><td>Shim npm/fs</td><td><code>app/src/main/assets/terminal/xfm_npm_fs_shim.cjs</code></td></tr>
+              <tr><td>Diagnóstico npm</td><td><code>app/src/main/assets/terminal/xfm_npm_doctor.cjs</code></td></tr>
+              <tr><td>Layout da tela</td><td><code>app/src/main/res/layout/activity_terminal_pack.xml</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">Caminhos Java abreviados com <code>...</code> para legibilidade. Pacote base: <code>io/github/abdurazaaqmohammed/feature/system/shell/</code>.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/logo.png" alt="Logo FileSphere">
+        <div>
+          <div class="footer-title">FileSphere</div>
+          <div class="footer-text">Documentação técnica do Terminal Extension.<br>Build: __BUILD_SHA__ · __BUILD_TIME__</div>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="./index.html">Visão geral</a>
+        <a href="./site.html">Publicação</a>
+        <a href="https://github.com/sharkzzkk/X-File-Manager" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
