@@ -248,49 +248,69 @@ public class RenameUtil {
         Handler handler = context.handler;
         AppExecutors.io().execute(() -> {
             Map<File, File> oldToTemp = new LinkedHashMap<>();
-            Map<File, File> tempToOld = new HashMap<>();
-            Map<File, File> tempToFinal = new HashMap<>();
-            Map<File, File> finalToTemp = new HashMap<>();
+            Map<File, File> tempToFinal = new LinkedHashMap<>();
+            List<File> movedToTemp = new ArrayList<>();
+            List<File> movedToFinal = new ArrayList<>();
             int t = 0;
             for (RenamePlan p : plans) {
                 if (p.noop || p.error != null) continue;
                 File temp;
                 do {
-                    temp = new File(parent, "__MP_RENAME_TMP_" + (t++) + "_");
+                    temp = new File(parent, ".xfile-rename-" + System.nanoTime() + "-" + (t++) + ".tmp");
                 } while (temp.exists());
                 oldToTemp.put((File) p.item, temp);
-                tempToOld.put(temp, (File) p.item);
                 tempToFinal.put(temp, new File(parent, p.newName));
-                finalToTemp.put(new File(parent, p.newName), temp);
             }
             try {
-                for (Map.Entry<File, File> e : oldToTemp.entrySet()) {
+                // Stage every source before writing any destination. This makes
+                // swaps and cyclic multi-renames safe without overwriting data.
+                for (Map.Entry<File, File> entry : oldToTemp.entrySet()) {
                     pm.setText(context.getString(R.string.renaming));
-                    if (!e.getKey().renameTo(e.getValue())) {
-                        for (Map.Entry<File, File> r : tempToOld.entrySet()) r.getKey().renameTo(r.getValue());
-                        throw new IOException(context.getString(R.string.rename_failed, e.getKey().getName()));
+                    if (!RenameHelper.renameFile(context, entry.getKey(), entry.getValue())) {
+                        throw new IOException(context.getString(R.string.rename_failed, entry.getKey().getName()));
                     }
+                    movedToTemp.add(entry.getValue());
                 }
-                for (Map.Entry<File, File> e : tempToFinal.entrySet()) {
+                for (Map.Entry<File, File> entry : tempToFinal.entrySet()) {
                     pm.setText(context.getString(R.string.renaming));
-                    if (!e.getKey().renameTo(e.getValue())) {
-                        for (Map.Entry<File, File> r : finalToTemp.entrySet()) r.getKey().renameTo(r.getValue());
-                        for (Map.Entry<File, File> r : tempToOld.entrySet()) r.getKey().renameTo(r.getValue());
-                        throw new IOException(context.getString(R.string.rename_failed, e.getKey().getName()));
+                    if (!RenameHelper.renameFile(context, entry.getKey(), entry.getValue())) {
+                        throw new IOException(context.getString(R.string.rename_failed, entry.getValue().getName()));
                     }
+                    movedToFinal.add(entry.getValue());
                 }
                 pm.dismiss();
                 handler.post(() -> {
                     context.clearPaneSelection(pane1);
                     List<String> newNames = new ArrayList<>();
                     for (RenamePlan p : plans) {
-                        if (p != null && p.newName != null) newNames.add(p.newName);
+                        if (p != null && p.newName != null && !p.noop) newNames.add(p.newName);
                     }
                     context.highlightAndFocusItems(pane1, newNames);
                 });
-            } catch (Exception e) {
+            } catch (Exception error) {
+                // Roll back only completed moves, in reverse order, and report
+                // rollback failures rather than silently leaving temporary files.
+                boolean rollbackOk = true;
+                for (int i = movedToFinal.size() - 1; i >= 0; i--) {
+                    File finalFile = movedToFinal.get(i);
+                    File tempFile = null;
+                    for (Map.Entry<File, File> entry : tempToFinal.entrySet()) {
+                        if (entry.getValue().equals(finalFile)) { tempFile = entry.getKey(); break; }
+                    }
+                    if (tempFile != null && !RenameHelper.renameFile(context, finalFile, tempFile)) rollbackOk = false;
+                }
+                for (int i = movedToTemp.size() - 1; i >= 0; i--) {
+                    File tempFile = movedToTemp.get(i);
+                    File originalFile = null;
+                    for (Map.Entry<File, File> entry : oldToTemp.entrySet()) {
+                        if (entry.getValue().equals(tempFile)) { originalFile = entry.getKey(); break; }
+                    }
+                    if (originalFile != null && !RenameHelper.renameFile(context, tempFile, originalFile)) rollbackOk = false;
+                }
                 pm.dismiss();
-                new ErrorUtil(context).showError(e);
+                final boolean restored = rollbackOk;
+                handler.post(() -> new ErrorUtil(context).showError(
+                        restored ? error : new IOException(error.getMessage() + " (rollback incomplete; check the folder for temporary files)", error)));
             }
         });
     }
