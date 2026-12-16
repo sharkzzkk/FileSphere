@@ -196,12 +196,6 @@
         </activity>
         <activity
             android:theme="@style/Theme.Material3.DayNight.NoActionBar"
-            android:name="io.github.abdurazaaqmohammed.feature.apk.ApkCompilerActivity"
-            android:exported="false"
-            android:label="@string/apk_compiler_title">
-        </activity>
-        <activity
-            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
             android:name="io.github.abdurazaaqmohammed.feature.sqlite.SqliteViewerActivity"
             android:exported="false"
             android:label="SQLite Viewer">
