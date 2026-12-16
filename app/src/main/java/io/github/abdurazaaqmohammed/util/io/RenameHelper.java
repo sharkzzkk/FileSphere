@@ -55,7 +55,10 @@ public final class RenameHelper {
         if (PrivilegeManager.Files.fileOpsOn(context)) {
             try {
                 PrivilegeManager.Files.rename(context, from.getAbsolutePath(), to.getAbsolutePath(), true);
-                return true;
+                // Some privileged backends report failures by leaving the
+                // source in place instead of throwing. Verify the filesystem
+                // state before telling the caller the rename succeeded.
+                if (!from.exists() && to.exists()) return true;
             } catch (Exception ignored) {}
         }
         try {
