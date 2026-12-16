@@ -16,7 +16,11 @@ final class Ios27Splash {
         if (Build.VERSION.SDK_INT < 31) return;
         try {
             activity.getSplashScreen().setOnExitAnimationListener(provider -> {
-                View v = provider.getView();
+                View v = provider.getIconView();
+                if (v == null) {
+                    provider.remove();
+                    return;
+                }
                 v.animate()
                         .alpha(0f).scaleX(1.12f).scaleY(1.12f)
                         .setDuration(380)
