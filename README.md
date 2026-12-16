@@ -1,6 +1,6 @@
 # FileSphere
 
-![FileSphere](site/assets/logo.svg)
+![FileSphere](site/assets/logo.png)
 
 **Versão atual: 0.2**
 
