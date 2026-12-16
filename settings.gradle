@@ -5,7 +5,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "X FILE MANAGER"
+rootProject.name = "FileSphere"
 
 // Explicit modules. Third-party plugin modules below are discovered
 // deterministically and never replace these entries.
