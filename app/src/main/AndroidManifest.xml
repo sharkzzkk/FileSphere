@@ -282,27 +282,6 @@
         </activity>
         <activity
             android:theme="@style/Theme.Material3.DayNight.NoActionBar"
-            android:name="io.github.abdurazaaqmohammed.feature.system.shell.TerminalPackActivity"
-            android:label="@string/terminal_pack_title"
-            android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustResize"
-            android:exported="false" />
-        <activity
-            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
-            android:name="io.github.abdurazaaqmohammed.feature.ai.AiAssistantActivity"
-            android:label="AI Code Assistant"
-            android:windowSoftInputMode="adjustResize"
-            android:exported="false" />
-        <service
-            android:name="io.github.abdurazaaqmohammed.feature.system.shell.TerminalActionLockService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-started persistent local shell session with action-lock controls" />
-        </service>
-        <activity
-            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
             android:name="io.github.abdurazaaqmohammed.feature.system.FridaConsoleActivity"
             android:label="@string/frida_console"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|layoutDirection"
