@@ -90,9 +90,9 @@
            android:largeHeap="true"
            android:theme="@style/Theme.MyApp.System"
            android:name="io.github.ratul.topactivity.App"
-           android:icon="@mipmap/ic_launcher"
+           android:icon="@drawable/ic_logo"
             android:supportsRtl="true"
-           android:label="X FILE MANAGER">
+           android:label="FileSphere">
         <activity
             android:theme="@style/Theme.MPManager.Splash"
             android:name="io.github.abdurazaaqmohammed.ui.main.MainActivity"
@@ -120,8 +120,8 @@
         <activity-alias
             android:name=".LauncherDefault"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
-            android:label="X FILE MANAGER"
-            android:icon="@mipmap/ic_launcher"
+            android:label="FileSphere"
+            android:icon="@drawable/ic_logo"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -132,8 +132,8 @@
         <activity-alias
             android:name=".LauncherCrimson"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
-            android:label="X FILE MANAGER"
-            android:icon="@mipmap/ic_launcher_crimson"
+            android:label="FileSphere"
+            android:icon="@drawable/ic_logo"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -144,8 +144,8 @@
         <activity-alias
             android:name=".LauncherEmerald"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
-            android:label="X FILE MANAGER"
-            android:icon="@mipmap/ic_launcher_emerald"
+            android:label="FileSphere"
+            android:icon="@drawable/ic_logo"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -156,8 +156,8 @@
         <activity-alias
             android:name=".LauncherAmber"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
-            android:label="X FILE MANAGER"
-            android:icon="@mipmap/ic_launcher_amber"
+            android:label="FileSphere"
+            android:icon="@drawable/ic_logo"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -168,8 +168,8 @@
         <activity-alias
             android:name=".LauncherViolet"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
-            android:label="X FILE MANAGER"
-            android:icon="@mipmap/ic_launcher_violet"
+            android:label="FileSphere"
+            android:icon="@drawable/ic_logo"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -180,8 +180,8 @@
         <activity-alias
             android:name=".LauncherMono"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
-            android:label="X FILE MANAGER"
-            android:icon="@mipmap/ic_launcher_mono"
+            android:label="FileSphere"
+            android:icon="@drawable/ic_logo"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -350,7 +350,7 @@
         </service>
         <service
             android:name="io.github.abdurazaaqmohammed.feature.system.CacheCleanerService"
-            android:label="X FILE MANAGER Cache Cleaner"
+            android:label="FileSphere Cache Cleaner"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
