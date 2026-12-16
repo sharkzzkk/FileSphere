@@ -1,0 +1,90 @@
+PROOT_V='0.15_release'
+TALLOC_V='2.4.2'
+
+# `pre5' is for Android API < 21 where we can't _FILE_OFFSET_BITS=64 at least
+
+ARCHS="${PROOT_ARCHS:-aarch64 armv7a armv7a-pre5 x86_64 i686 i686-pre5}"
+
+BASE_DIR="$PWD"
+
+BUILD_DIR="$BASE_DIR/build"
+mkdir -p "$BUILD_DIR"
+
+PKG_DIR="$BASE_DIR/packages"
+mkdir -p "$PKG_DIR"
+
+NDK="${ANDROID_NDK_HOME:-${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/29.0.14206865}"
+# O sandbox atual é ARM64, mas o pacote do NDK disponível é linux-x86_64.
+# Quando necessário, os wrappers abaixo executam as ferramentas x86 via QEMU.
+HOST_PREBUILT=""
+for _candidate in "$NDK/toolchains/llvm/prebuilt/linux-$(uname -m)" \
+                  "$NDK/toolchains/llvm/prebuilt/linux-x86_64" \
+                  "$NDK/toolchains/llvm/prebuilt/linux-aarch64"
+do
+	if [ -x "$_candidate/bin/llvm-ar" ]; then HOST_PREBUILT="$_candidate"; break; fi
+done
+[ -n "$HOST_PREBUILT" ] || { echo "NDK LLVM toolchain não encontrado em $NDK" >&2; exit 127; }
+TOOLCHAIN="$HOST_PREBUILT"
+NDK_QEMU="${NDK_QEMU:-}"
+if [ "$(uname -m)" = "aarch64" ] && [[ "$TOOLCHAIN" == *linux-x86_64* ]]; then
+	if command -v qemu-x86_64-static >/dev/null 2>&1; then NDK_QEMU="$(command -v qemu-x86_64-static) -L /usr/x86_64-linux-gnu"; fi
+fi
+WRAP_DIR="$BUILD_DIR/ndk-tools"
+mkdir -p "$WRAP_DIR"
+
+_make_ndk_wrapper() {
+	local name="$1"; shift
+	local real="$1"; shift
+	local wrapper="$WRAP_DIR/$name"
+	cat > "$wrapper" <<EOF
+#!/bin/sh
+exec ${NDK_QEMU:+$NDK_QEMU }"$real" "\$@"
+EOF
+	chmod +x "$wrapper"
+	echo "$wrapper"
+}
+
+set-arch() {
+	MARCH="${1%%-*}"
+	if [ "$MARCH" != "$1" ]
+	then SUBARCH="${1#*-}"
+	else SUBARCH=''
+	fi
+
+	if [ "$SUBARCH" == 'pre5' ]
+	then API=16
+	else API=21
+	fi
+
+	INSTALL_ROOT="$BUILD_DIR/root-$ARCH/root"
+	STATIC_ROOT="$BUILD_DIR/static-$ARCH/root"
+
+	case "$MARCH" in
+		arm*) MARCH_T='arm' ;;
+		*) MARCH_T="$MARCH" ;;
+	esac
+	if [ "${PROOT_NATIVE_GCC:-0}" = 1 ]; then
+		export AR="$(command -v aarch64-linux-gnu-ar)"
+		export AS="$(command -v aarch64-linux-gnu-as)"
+		export CC="$(command -v aarch64-linux-gnu-gcc)"
+		export CXX="$(command -v aarch64-linux-gnu-g++)"
+		export LD="$(command -v aarch64-linux-gnu-ld)"
+		export RANLIB="$(command -v aarch64-linux-gnu-ranlib)"
+		export STRIP="$(command -v aarch64-linux-gnu-strip)"
+		export OBJCOPY="$(command -v aarch64-linux-gnu-objcopy)"
+		export OBJDUMP="$(command -v aarch64-linux-gnu-objdump)"
+		return
+	fi
+
+	# Os clangs versionados são chamados diretamente, pois os arquivos do NDK
+	# são scripts bash x86; o wrapper chama o clang ELF real via QEMU.
+	export AR="$(_make_ndk_wrapper llvm-ar "$TOOLCHAIN/bin/llvm-ar")"
+	export AS="$(_make_ndk_wrapper "$MARCH_T-linux-android$API-clang" "$TOOLCHAIN/bin/clang")"
+	export CC="$(_make_ndk_wrapper "$MARCH-linux-android$API-clang" "$TOOLCHAIN/bin/clang") --target=$MARCH-linux-android$API"
+	export CXX="$(_make_ndk_wrapper "$MARCH-linux-android$API-clang++" "$TOOLCHAIN/bin/clang++") --target=$MARCH-linux-android$API"
+	export LD="$(_make_ndk_wrapper llvm-ld "$TOOLCHAIN/bin/ld.lld")"
+	export RANLIB="$(_make_ndk_wrapper llvm-ranlib "$TOOLCHAIN/bin/llvm-ranlib")"
+	export STRIP="$(_make_ndk_wrapper llvm-strip "$TOOLCHAIN/bin/llvm-strip")"
+	export OBJCOPY="$(_make_ndk_wrapper llvm-objcopy "$TOOLCHAIN/bin/llvm-objcopy")"
+	export OBJDUMP="$(_make_ndk_wrapper llvm-objdump "$TOOLCHAIN/bin/llvm-objdump")"
+}

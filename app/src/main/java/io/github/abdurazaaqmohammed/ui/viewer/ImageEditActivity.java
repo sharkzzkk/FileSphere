@@ -1,0 +1,1593 @@
+package io.github.abdurazaaqmohammed.ui.viewer;
+
+import io.github.abdurazaaqmohammed.privilege.api.PrivilegeManager;
+
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.OpenableColumns;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import io.github.abdurazaaqmohammed.ui.common.base.BaseActivity;
+import io.github.abdurazaaqmohammed.ui.common.util.DialogUtil;
+import io.github.abdurazaaqmohammed.ui.common.util.UiButtons;
+import io.github.abdurazaaqmohammed.ui.common.views.ResponsiveButtonBar;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.exifinterface.media.ExifInterface;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import android.widget.HorizontalScrollView;
+import io.github.codehasan.colorpicker.extensions.Extensions;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+import io.github.abdurazaaqmohammed.MPManager.R;
+import io.github.abdurazaaqmohammed.data.prefs.MinimizedEditors;
+import io.github.abdurazaaqmohammed.ui.common.theme.ThemeRegistry;
+import io.github.abdurazaaqmohammed.ui.common.util.PopupMenus;
+import io.github.abdurazaaqmohammed.ui.editor.EditorLongPressHints;
+import io.github.abdurazaaqmohammed.util.archive.JpegMetaStrip;
+import io.github.abdurazaaqmohammed.utils.JpegtranJni;
+import io.github.abdurazaaqmohammed.util.io.ProgressManager;
+import io.github.abdurazaaqmohammed.ui.editor.FilePickerDialog;
+import io.github.abdurazaaqmohammed.util.text.ShellQuote;
+import io.github.abdurazaaqmohammed.privilege.api.ShellSession;
+import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
+
+public class ImageEditActivity extends BaseActivity {
+
+    public static String sessionPath;
+
+    private String originalPath;
+    private File workingFile;
+    private boolean isJpeg;
+    private String sharedName;
+    private ImageView preview;
+    private CropOverlayView overlay;
+    private TextView infoView;
+    private RectF cropImageRect;
+    private float aspect;
+    private boolean dirty;
+    private boolean hasPixelEdits;
+    private long targetMtime = -1L;
+    private boolean fromShared;
+    private int imgW;
+    private int imgH;
+    private RectF restoredCropRect;
+    private MaterialToolbar toolbar;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        ParkedImageState parked = takeParkedState(ParkedImageState.class);
+        if (parked != null && parked.originalPath != null) {
+            originalPath = parked.originalPath;
+            workingFile = parked.workingFile;
+            sharedName = parked.sharedName;
+            isJpeg = parked.isJpeg;
+            fromShared = parked.fromShared;
+            dirty = parked.dirty;
+            hasPixelEdits = parked.hasPixelEdits;
+            targetMtime = parked.targetMtime;
+            aspect = parked.aspect;
+            restoredCropRect = parked.cropRect;
+            sessionPath = null;
+            initEditor();
+            return;
+        }
+        originalPath = sessionPath;
+        sessionPath = null;
+        Uri incoming = getIntent().getData();
+        if (incoming == null && Intent.ACTION_SEND.equals(getIntent().getAction())) {
+            try {
+                incoming = getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
+            } catch (Exception ignored) {
+            }
+        }
+        if (originalPath == null && incoming != null) {
+            resolveSharedImage(incoming);
+            return;
+        }
+        if (originalPath == null || (!new File(originalPath).isFile() && !isRootFile(originalPath))) {
+            finish();
+            return;
+        }
+        initEditor();
+    }
+
+    private String toPhysicalPathIfRoot(String path) {
+        if (path == null) return null;
+        try {
+            if (PrivilegeManager.Root.isRootFileOpsEnabled(this) && PrivilegeManager.Root.isRootAvailable(this)) {
+                if (path.startsWith("/storage/emulated/0")) {
+                    return "/data/media/0" + path.substring("/storage/emulated/0".length());
+                } else if (path.startsWith("/storage/emulated/")) {
+                    return "/data/media/" + path.substring("/storage/emulated/".length());
+                }
+            }
+        } catch (Exception ignored) {}
+        return path;
+    }
+
+    private boolean isRootFile(String path) {
+        if (path == null) return false;
+        try {
+            if (PrivilegeManager.Root.isRootFileOpsEnabled(this) && PrivilegeManager.Root.isRootAvailable(this)) {
+                ShellSession.ShellResult r = PrivilegeManager.Root.execute(this, "test -f " + ShellQuote.escapeShellArg(path), 5);
+                return r.isSuccess();
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private void resolveSharedImage(Uri uri) {
+        if ("file".equals(uri.getScheme())) {
+            originalPath = uri.getPath();
+            fromShared = false;
+            if (originalPath == null || !new File(originalPath).isFile()) {
+                finish();
+                return;
+            }
+            initEditor();
+            return;
+        }
+        ProgressManager pm = new ProgressManager(this, true).show();
+        AppExecutors.io().execute(() -> {
+            try {
+                String name = "shared_image";
+                try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                        if (idx >= 0) {
+                            String display = cursor.getString(idx);
+                            if (display != null && !display.isEmpty()) name = display;
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                if (!name.contains(".")) name += ".jpg";
+                sharedName = name;
+                File dest = new File(getCacheDir(), "shared_" + System.currentTimeMillis() + "_" + name.replaceAll("[^a-zA-Z0-9._-]", "_"));
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     OutputStream os = new FileOutputStream(dest)) {
+                    if (in == null) throw new Exception("Cannot open shared file");
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) != -1) os.write(buf, 0, n);
+                }
+                originalPath = dest.getAbsolutePath();
+                fromShared = true;
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, this::initEditor);
+            } catch (Exception e) {
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    showError(e.getMessage() != null ? e.getMessage() : e.toString());
+                    finish();
+                });
+            }
+        });
+    }
+
+    private void initEditor() {
+        String lower = originalPath.toLowerCase(Locale.US);
+        isJpeg = lower.endsWith(".jpg") || lower.endsWith(".jpeg");
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        toolbar = new MaterialToolbar(this);
+        toolbar.setTitle(new File(originalPath).getName());
+        toolbar.setSubtitle(R.string.image_editor);
+        toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+        toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        Menu toolbarMenu = toolbar.getMenu();
+        toolbarMenu.add(0, 1, 0, R.string.save).setIcon(R.drawable.save_24px).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        toolbarMenu.add(0, R.id.action_more, 1, R.string.more).setIcon(R.drawable.baseline_more_vert_24).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        ThemeRegistry.tintMenuIcons(this, toolbarMenu);
+        toolbar.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) {
+                saveAndFinish();
+                return true;
+            }
+            if (item.getItemId() == R.id.action_more) {
+                showImageMoreMenu();
+                return true;
+            }
+            return false;
+        });
+        PopupMenus.installOverflowButtonLongClick(toolbar,
+                () -> MinimizedEditors.minimize(this, getMinimizeTitle()));
+        main.addView(toolbar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        infoView = new TextView(this);
+        infoView.setTextSize(12);
+        int pad = dp(12);
+        infoView.setPadding(pad, pad / 2, pad, 0);
+        main.addView(infoView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout stage = new FrameLayout(this);
+        preview = new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setAdjustViewBounds(false);
+        stage.addView(preview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        overlay = new CropOverlayView(this);
+        stage.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        overlay.setCropListener(rect -> updateInfo());
+        stage.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) resetCropToFull();
+        });
+        main.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        main.addView(buildAspectRow(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        main.addView(buildOpsRow(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        main.addView(buildMetaRow(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(main);
+        prepareWorkingCopy();
+    }
+
+    private HorizontalScrollView buildAspectRow() {
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(8), dp(4), dp(8), dp(2));
+        String[] names = {getString(R.string.free), "1:1", "4:3", "3:4", "16:9", "9:16", getString(R.string.custom)};
+        float[] ratios = {0f, 1f, 4f / 3f, 3f / 4f, 16f / 9f, 9f / 16f, -1f};
+        for (int i = 0; i < names.length; i++) {
+            final float ratio = ratios[i];
+            MaterialButton b = UiButtons.create(this, names[i], UiButtons.Variant.OUTLINED);
+            UiButtons.configureCompactPill(b);
+            if (ratio < 0) {
+                b.setOnClickListener(v -> showCustomAspectDialog());
+            } else {
+                b.setOnClickListener(v -> {
+                    aspect = ratio;
+                    overlay.setAspectRatio(ratio);
+                    resetCropToFull();
+                    updateInfo();
+                });
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) lp.setMarginStart(dp(6));
+            row.addView(b, lp);
+        }
+        scroll.addView(row);
+        return scroll;
+    }
+
+    private void showCustomAspectDialog() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = dp(16);
+        root.setPadding(pad, pad / 2, pad, 0);
+        EditText wInput = new EditText(this);
+        wInput.setHint("W");
+        wInput.setText("3");
+        wInput.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        wInput.setSingleLine(true);
+        root.addView(wInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView colon = new TextView(this);
+        colon.setText(" : ");
+        colon.setTextSize(16);
+        root.addView(colon);
+        EditText hInput = new EditText(this);
+        hInput.setHint("H");
+        hInput.setText("2");
+        hInput.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        hInput.setSingleLine(true);
+        root.addView(hInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.img_aspect))
+                .setView(root)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    try {
+                        float fw = Float.parseFloat(wInput.getText().toString().trim());
+                        float fh = Float.parseFloat(hInput.getText().toString().trim());
+                        if (fw <= 0 || fh <= 0) {
+                            showError(getString(R.string.img_above_zero));
+                            return;
+                        }
+                        aspect = fw / fh;
+                        overlay.setAspectRatio(aspect);
+                        resetCropToFull();
+                        updateInfo();
+                    } catch (NumberFormatException e) {
+                        showError(getString(R.string.img_enter_numbers));
+                    }
+                }).show();
+    }
+
+    private ResponsiveButtonBar buildOpsRow() {
+        ResponsiveButtonBar row = UiButtons.createResponsiveBar(this, false);
+        row.setGapsDp(6, 6);
+        row.setPadding(dp(8), dp(4), dp(8), dp(2));
+        String[] names = {getString(R.string.img_rot_l), getString(R.string.img_rot_r), getString(R.string.img_flip_h), getString(R.string.img_flip_v)};
+        String[] ops = {"left", "right", "flipH", "flipV"};
+        for (int i = 0; i < names.length; i++) {
+            final String op = ops[i];
+            MaterialButton b = UiButtons.create(this, names[i], UiButtons.Variant.TONAL);
+            UiButtons.configureCompactPill(b);
+            b.setOnClickListener(v -> applyOp(op));
+            row.addView(b);
+        }
+        return row;
+    }
+
+    private ResponsiveButtonBar buildMetaRow() {
+        ResponsiveButtonBar row = UiButtons.createResponsiveBar(this, false);
+        row.setGapsDp(6, 6);
+        row.setPadding(dp(8), dp(2), dp(8), dp(6));
+
+        MaterialButton exifBtn = UiButtons.create(this, getString(R.string.img_exif), UiButtons.Variant.OUTLINED);
+        UiButtons.configureCompactPill(exifBtn);
+        exifBtn.setOnClickListener(v -> showExifEditor());
+        row.addView(exifBtn);
+
+        MaterialButton resizeBtn = UiButtons.create(
+                this, getString(R.string.crop), R.drawable.ic_size_select, UiButtons.Variant.OUTLINED);
+        UiButtons.configureCompactPill(resizeBtn);
+        resizeBtn.setOnClickListener(v -> showResizeDialog());
+        row.addView(resizeBtn);
+
+        MaterialButton stripBtn = UiButtons.create(this, getString(R.string.img_strip_meta), UiButtons.Variant.OUTLINED);
+        UiButtons.configureCompactPill(stripBtn);
+        stripBtn.setOnClickListener(v -> confirmStripMetadata());
+        row.addView(stripBtn);
+
+        return row;
+    }
+
+    private void showResizeDialog() {
+        int initialW = imgW;
+        int initialH = imgH;
+        final int cropX, cropY, cropW, cropH;
+        if (hasCrop()) {
+            RectF crop = cropImageRect;
+            cropX = Math.round(crop.left);
+            cropY = Math.round(crop.top);
+            cropW = Math.round(crop.width());
+            cropH = Math.round(crop.height());
+            initialW = cropW;
+            initialH = cropH;
+        } else {
+            cropX = 0;
+            cropY = 0;
+            cropW = imgW;
+            cropH = imgH;
+        }
+
+        final int baseCropW = cropW;
+        final int baseCropH = cropH;
+        final float ratio = initialH > 0 ? initialW / (float) initialH : 1f;
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(16);
+        root.setPadding(pad, pad, pad, pad);
+
+        LinearLayout inputRow = new LinearLayout(this);
+        inputRow.setOrientation(LinearLayout.HORIZONTAL);
+        inputRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        EditText widthView = new EditText(this);
+        widthView.setInputType(InputType.TYPE_CLASS_NUMBER);
+        widthView.setHint(getString(R.string.width));
+        widthView.setText(String.valueOf(initialW));
+        widthView.setSingleLine(true);
+        inputRow.addView(widthView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView colon = new TextView(this);
+        colon.setText(" : ");
+        colon.setTextSize(16);
+        colon.setTypeface(colon.getTypeface(), Typeface.BOLD);
+        colon.setPadding(dp(8), 0, dp(8), 0);
+        inputRow.addView(colon);
+
+        EditText heightView = new EditText(this);
+        heightView.setInputType(InputType.TYPE_CLASS_NUMBER);
+        heightView.setHint(getString(R.string.height));
+        heightView.setText(String.valueOf(initialH));
+        heightView.setSingleLine(true);
+        inputRow.addView(heightView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        root.addView(inputRow);
+
+        CheckBox keepAspect = new CheckBox(this);
+        keepAspect.setText(getString(R.string.keep_aspect_ratio));
+        keepAspect.setChecked(true);
+        keepAspect.setPadding(dp(8), dp(8), dp(8), dp(8));
+        root.addView(keepAspect);
+
+        CheckBox stretchImage = new CheckBox(this);
+        stretchImage.setText(getString(R.string.stretch_image));
+        stretchImage.setChecked(false);
+        stretchImage.setPadding(dp(8), dp(8), dp(8), dp(8));
+        root.addView(stretchImage);
+
+        stretchImage.setOnCheckedChangeListener((btn, isChecked) -> {
+            if (isChecked) {
+                keepAspect.setChecked(false);
+            }
+        });
+
+        keepAspect.setOnCheckedChangeListener((btn, isChecked) -> {
+            if (isChecked) {
+                stretchImage.setChecked(false);
+                try {
+                    String wStr = widthView.getText().toString().trim();
+                    if (!wStr.isEmpty()) {
+                        int wVal = Integer.parseInt(wStr);
+                        if (wVal > 0 && ratio > 0) {
+                            heightView.setText(String.valueOf(Math.round(wVal / ratio)));
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+        });
+
+        widthView.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (widthView.hasFocus() && keepAspect.isChecked()) {
+                    try {
+                        String str = s.toString().trim();
+                        if (!str.isEmpty()) {
+                            int wVal = Integer.parseInt(str);
+                            if (wVal > 0 && ratio > 0) {
+                                heightView.setText(String.valueOf(Math.round(wVal / ratio)));
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+        });
+
+        heightView.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (heightView.hasFocus() && keepAspect.isChecked()) {
+                    try {
+                        String str = s.toString().trim();
+                        if (!str.isEmpty()) {
+                            int hVal = Integer.parseInt(str);
+                            if (hVal > 0 && ratio > 0) {
+                                widthView.setText(String.valueOf(Math.round(hVal * ratio)));
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+        });
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.resize_and_save))
+                .setView(root)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(getString(R.string.preview), null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                int targetW = 0, targetH = 0;
+                try {
+                    targetW = Integer.parseInt(widthView.getText().toString().trim());
+                    targetH = Integer.parseInt(heightView.getText().toString().trim());
+                } catch (Exception ignored) {}
+                if (targetW <= 0 || targetH <= 0) {
+                    showError(getString(R.string.invalid_values));
+                    return;
+                }
+                showResizePreview(targetW, targetH, cropX, cropY, baseCropW, baseCropH);
+            });
+
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                int targetW = 0, targetH = 0;
+                try {
+                    targetW = Integer.parseInt(widthView.getText().toString().trim());
+                    targetH = Integer.parseInt(heightView.getText().toString().trim());
+                } catch (Exception ignored) {}
+                if (targetW <= 0 || targetH <= 0) {
+                    showError(getString(R.string.invalid_values));
+                    return;
+                }
+                dialog.dismiss();
+                applyResizeAndCrop(targetW, targetH, cropX, cropY, baseCropW, baseCropH);
+            });
+        });
+
+        dialog.show();
+    }
+
+    private void showResizePreview(int targetW, int targetH, int cropX, int cropY, int cropW, int cropH) {
+        ProgressManager pm = new ProgressManager(this, true).show();
+        AppExecutors.io().execute(() -> {
+            try {
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                Bitmap src = BitmapFactory.decodeFile(workingFile.getAbsolutePath(), opts);
+                if (src == null) throw new Exception("Cannot decode image");
+
+                int cx = Math.max(0, Math.min(cropX, src.getWidth() - 1));
+                int cy = Math.max(0, Math.min(cropY, src.getHeight() - 1));
+                int cw = Math.max(1, Math.min(cropW, src.getWidth() - cx));
+                int ch = Math.max(1, Math.min(cropH, src.getHeight() - cy));
+
+                Bitmap cropped = Bitmap.createBitmap(src, cx, cy, cw, ch);
+                if (cropped != src) src.recycle();
+
+                int maxDim = 2048;
+                int pw = targetW;
+                int ph = targetH;
+                if (pw > maxDim || ph > maxDim) {
+                    if (pw >= ph) {
+                        ph = Math.max(1, Math.round(maxDim * (ph / (float) pw)));
+                        pw = maxDim;
+                    } else {
+                        pw = Math.max(1, Math.round(maxDim * (pw / (float) ph)));
+                        ph = maxDim;
+                    }
+                }
+
+                Bitmap previewBitmap = Bitmap.createScaledBitmap(cropped, pw, ph, true);
+                if (previewBitmap != cropped) cropped.recycle();
+
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    pm.dismiss();
+                    ImageView iv = new ImageView(this);
+                    iv.setAdjustViewBounds(true);
+                    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    iv.setImageBitmap(previewBitmap);
+                    int p = dp(16);
+                    iv.setPadding(p, p, p, p);
+
+                    new MaterialAlertDialogBuilder(this)
+                            .setTitle(getString(R.string.preview) + " (" + targetW + " × " + targetH + ")")
+                            .setView(iv)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                });
+            } catch (Throwable e) {
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> showError(e.getMessage() != null ? e.getMessage() : e.toString()));
+            }
+        });
+    }
+
+    private void applyResizeAndCrop(int targetW, int targetH, int cropX, int cropY, int cropW, int cropH) {
+        ProgressManager pm = new ProgressManager(this, true).show();
+        AppExecutors.io().execute(() -> {
+            try {
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                Bitmap src = BitmapFactory.decodeFile(workingFile.getAbsolutePath(), opts);
+                if (src == null) throw new Exception("Cannot decode image");
+
+                int cx = Math.max(0, Math.min(cropX, src.getWidth() - 1));
+                int cy = Math.max(0, Math.min(cropY, src.getHeight() - 1));
+                int cw = Math.max(1, Math.min(cropW, src.getWidth() - cx));
+                int ch = Math.max(1, Math.min(cropH, src.getHeight() - cy));
+
+                Bitmap cropped = Bitmap.createBitmap(src, cx, cy, cw, ch);
+                if (cropped != src) src.recycle();
+
+                Bitmap scaled = Bitmap.createScaledBitmap(cropped, targetW, targetH, true);
+                if (scaled != cropped) cropped.recycle();
+
+                try (FileOutputStream fos = new FileOutputStream(workingFile)) {
+                    if (isJpeg) {
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 95, fos);
+                    } else {
+                        scaled.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                    }
+                }
+                scaled.recycle();
+
+                // The re-encode dropped EXIF: restore the original's tags
+                // (minus orientation, which the pixels now encode).
+                preserveMetadata();
+                resetOrientationTag();
+                readDims();
+                dirty = true;
+                hasPixelEdits = true;
+
+                // "Resize and save": persist immediately so closing the editor
+                // never loses the stretched image (it lived only in cache).
+                Exception persistError = null;
+                if (!fromShared) {
+                    try {
+                        persistWorkingToOriginal();
+                    } catch (Exception e) {
+                        persistError = e;
+                    }
+                }
+                final Exception finalPersistError = persistError;
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    if (finalPersistError != null) {
+                        showError(finalPersistError.getMessage() != null
+                                ? finalPersistError.getMessage() : finalPersistError.toString());
+                    }
+                    reloadPreview();
+                    resetCropToFull();
+                    updateInfo();
+                });
+            } catch (Throwable e) {
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> showError(e.getMessage() != null ? e.getMessage() : e.toString()));
+            }
+        });
+    }
+
+    @Override
+    protected String getMinimizeTitle() {
+        String name = originalPath != null ? new File(originalPath).getName() : null;
+        return MinimizedEditors.composeLabel(this, R.string.image_editor, name);
+    }
+
+    @Override
+    public MinimizedEditors.ParkedState createParkedStateForMinimize() {
+        return new ParkedImageState(
+                originalPath, workingFile, sharedName, isJpeg, fromShared,
+                dirty, hasPixelEdits, targetMtime, aspect,
+                cropImageRect != null ? new RectF(cropImageRect) : null);
+    }
+
+    private void showImageMoreMenu() {
+        View anchor = toolbar != null ? toolbar.findViewById(R.id.action_more) : null;
+        if (anchor == null) anchor = toolbar;
+        PopupMenu popup = new PopupMenu(this, anchor);
+        popup.getMenu().add(0, 1, 0, R.string.save);
+        popup.getMenu().add(0, 2, 1, R.string.minimize);
+        popup.getMenu().add(0, 3, 2, R.string.exit);
+        popup.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1 -> saveAndFinish();
+                case 2 -> MinimizedEditors.minimize(this, getMinimizeTitle());
+                case 3 -> confirmExit();
+            }
+            return true;
+        });
+        popup.show();
+    }
+
+    private static final class ParkedImageState implements MinimizedEditors.ParkedState {
+        final String originalPath;
+        final File workingFile;
+        final String sharedName;
+        final boolean isJpeg;
+        final boolean fromShared;
+        final boolean dirty;
+        final boolean hasPixelEdits;
+        final long targetMtime;
+        final float aspect;
+        final RectF cropRect;
+
+        ParkedImageState(String originalPath, File workingFile, String sharedName,
+                         boolean isJpeg, boolean fromShared, boolean dirty,
+                         boolean hasPixelEdits, long targetMtime, float aspect, RectF cropRect) {
+            this.originalPath = originalPath;
+            this.workingFile = workingFile;
+            this.sharedName = sharedName;
+            this.isJpeg = isJpeg;
+            this.fromShared = fromShared;
+            this.dirty = dirty;
+            this.hasPixelEdits = hasPixelEdits;
+            this.targetMtime = targetMtime;
+            this.aspect = aspect;
+            this.cropRect = cropRect;
+        }
+
+        @Override
+        public void discard() {
+            try {
+                if (workingFile != null && !workingFile.getAbsolutePath().equals(originalPath)) {
+                    workingFile.delete();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void prepareWorkingCopy() {
+        if (workingFile != null && workingFile.isFile()) {
+            AppExecutors.io().execute(() -> {
+                readDims();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    if (overlay != null) overlay.setAspectRatio(aspect);
+                    reloadPreview();
+                    if (restoredCropRect != null && cropImageRect != null) {
+                        cropImageRect.set(restoredCropRect);
+                        restoredCropRect = null;
+                    } else {
+                        resetCropToFull();
+                    }
+                    updateInfo();
+                });
+            });
+            return;
+        }
+        ProgressManager pm = new ProgressManager(this, true).show();
+        AppExecutors.io().execute(() -> {
+            try {
+                File src = new File(originalPath);
+                workingFile = new File(getCacheDir(), "imageedit_" + System.currentTimeMillis()
+                        + (isJpeg ? ".jpg" : ".png"));
+                copyFile(src, workingFile);
+                if (isJpeg) normalizeOrientation();
+                readDims();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    pm.dismiss();
+                    reloadPreview();
+                    resetCropToFull();
+                    updateInfo();
+                    EditorLongPressHints.showMinimizeOnlyHint(
+                            ImageEditActivity.this, "image_editor", R.string.image_editor);
+                });
+            } catch (Exception e) {
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    showError(e.getMessage() != null ? e.getMessage() : e.toString());
+                    finish();
+                });
+            }
+        });
+    }
+
+    private void normalizeOrientation() {
+        int orientation = ExifInterface.ORIENTATION_NORMAL;
+        try {
+            orientation = new ExifInterface(workingFile.getAbsolutePath())
+                    .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+        } catch (Exception ignored) {
+        }
+        if (orientation == ExifInterface.ORIENTATION_NORMAL) return;
+        int op = -1;
+        if (orientation == ExifInterface.ORIENTATION_FLIP_HORIZONTAL) op = JpegtranJni.OP_FLIP_H;
+        else if (orientation == ExifInterface.ORIENTATION_ROTATE_180) op = JpegtranJni.OP_ROT_180;
+        else if (orientation == ExifInterface.ORIENTATION_FLIP_VERTICAL) op = JpegtranJni.OP_FLIP_V;
+        else if (orientation == ExifInterface.ORIENTATION_TRANSPOSE) op = JpegtranJni.OP_TRANSPOSE;
+        else if (orientation == ExifInterface.ORIENTATION_ROTATE_90) op = JpegtranJni.OP_ROT_90;
+        else if (orientation == ExifInterface.ORIENTATION_TRANSVERSE) op = JpegtranJni.OP_TRANSVERSE;
+        else if (orientation == ExifInterface.ORIENTATION_ROTATE_270) op = JpegtranJni.OP_ROT_270;
+        if (op < 0) return;
+        try {
+            ensureJniBlocking();
+            File tmp = new File(getCacheDir(), "norm_" + System.currentTimeMillis() + ".jpg");
+            PrivilegeManager.Native.runJpegtranJni(this, op, workingFile.getAbsolutePath(), tmp.getAbsolutePath(), 0, 0, 0, 0);
+            copyFile(tmp, workingFile);
+            tmp.delete();
+            ExifInterface exif = new ExifInterface(workingFile.getAbsolutePath());
+            exif.setAttribute(ExifInterface.TAG_ORIENTATION, String.valueOf(ExifInterface.ORIENTATION_NORMAL));
+            exif.saveAttributes();
+            if (isJpeg) JpegMetaStrip.fixJpegMarkerOrder(workingFile);
+        } catch (Exception e) {
+            AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> showError(getString(R.string.img_orientation_kept)));
+        }
+    }
+
+    private void ensureJniBlocking() throws Exception {
+        if (PrivilegeManager.Native.loadJpegtranJni(this)) return;
+        final Exception[] failure = new Exception[1];
+        final boolean[] done = {false};
+        AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> PrivilegeManager.Native.ensureJpegtran(this, new PrivilegeManager.Native.ReadyCallback() {
+            public void onReady() {
+                synchronized (done) {
+                    done[0] = true;
+                    done.notifyAll();
+                }
+            }
+
+            public void onError(String message) {
+                synchronized (done) {
+                    failure[0] = new Exception(message);
+                    done.notifyAll();
+                }
+            }
+        }));
+        synchronized (done) {
+            long deadline = System.currentTimeMillis() + 300000;
+            while (!done[0] && failure[0] == null && System.currentTimeMillis() < deadline) {
+                try {
+                    done.wait(1000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        if (failure[0] != null) throw failure[0];
+        if (!PrivilegeManager.Native.loadJpegtranJni(this)) throw new Exception(getString(R.string.img_jni_missing));
+    }
+
+    private void readDims() {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(workingFile.getAbsolutePath(), bounds);
+        imgW = bounds.outWidth;
+        imgH = bounds.outHeight;
+    }
+
+    private void reloadPreview() {
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap bitmap = null;
+        try {
+            bitmap = BitmapFactory.decodeFile(workingFile.getAbsolutePath(), opts);
+        } catch (OutOfMemoryError e) {
+            opts.inSampleSize = 2;
+            try {
+                bitmap = BitmapFactory.decodeFile(workingFile.getAbsolutePath(), opts);
+            } catch (OutOfMemoryError ignored) {
+            }
+        }
+        if (bitmap != null) preview.setImageBitmap(bitmap);
+    }
+
+    private RectF displayedRect() {
+        int vw = preview.getWidth();
+        int vh = preview.getHeight();
+        if (vw <= 0 || vh <= 0 || imgW <= 0 || imgH <= 0) return null;
+        float scale = Math.min(vw / (float) imgW, vh / (float) imgH);
+        float dx = (vw - imgW * scale) / 2f;
+        float dy = (vh - imgH * scale) / 2f;
+        return new RectF(dx, dy, dx + imgW * scale, dy + imgH * scale);
+    }
+
+    private void resetCropToFull() {
+        RectF shown = displayedRect();
+        if (shown == null) {
+            preview.post(this::resetCropToFull);
+            return;
+        }
+        overlay.setImageBounds(shown);
+        overlay.setImageRect(shown);
+        cropImageRect = null;
+        updateInfo();
+    }
+
+    private void updateInfo() {
+        if (infoView == null) return;
+        StringBuilder sb = new StringBuilder();
+        sb.append(imgW).append("x").append(imgH);
+        RectF viewRect = overlay != null && overlay.hasCrop() ? overlay.getCropRect() : null;
+        RectF shown = displayedRect();
+        if (viewRect != null && shown != null && imgW > 0 && imgH > 0) {
+            float scale = Math.min(preview.getWidth() / (float) imgW, preview.getHeight() / (float) imgH);
+            float left = Math.max(shown.left, viewRect.left);
+            float top = Math.max(shown.top, viewRect.top);
+            float right = Math.min(shown.right, viewRect.right);
+            float bottom = Math.min(shown.bottom, viewRect.bottom);
+            int x = Math.max(0, Math.round((left - shown.left) / scale));
+            int y = Math.max(0, Math.round((top - shown.top) / scale));
+            int w = Math.round((right - left) / scale);
+            int h = Math.round((bottom - top) / scale);
+            if (w > 0 && h > 0) {
+                cropImageRect = new RectF(x, y, x + w, y + h);
+                sb.append("  crop ").append(w).append("x").append(h).append("+").append(x).append("+").append(y);
+            } else {
+                cropImageRect = null;
+            }
+        } else {
+            cropImageRect = null;
+        }
+        if (dirty) sb.append("  *");
+        infoView.setText(sb.toString());
+    }
+
+    private void applyOp(String op) {
+        ProgressManager pm = new ProgressManager(this, true).show();
+        AppExecutors.io().execute(() -> {
+            try {
+                ensureJniBlocking();
+                if (isJpeg) {
+                    int jop = op.equals("left") ? JpegtranJni.OP_ROT_270
+                            : op.equals("right") ? JpegtranJni.OP_ROT_90
+                            : op.equals("flipH") ? JpegtranJni.OP_FLIP_H
+                            : JpegtranJni.OP_FLIP_V;
+                    File tmp = new File(getCacheDir(), "op_" + System.currentTimeMillis() + ".jpg");
+                    PrivilegeManager.Native.runJpegtranJni(this, jop, workingFile.getAbsolutePath(), tmp.getAbsolutePath(), 0, 0, 0, 0);
+                    copyFile(tmp, workingFile);
+                    tmp.delete();
+                    resetOrientationTag();
+                } else {
+                    applyBitmapOp(op, null);
+                }
+                readDims();
+                dirty = true;
+                hasPixelEdits = true;
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    reloadPreview();
+                    resetCropToFull();
+                });
+            } catch (Exception e) {
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> showError(e.getMessage() != null ? e.getMessage() : e.toString()));
+            }
+        });
+    }
+
+    private void applyBitmapOp(String op, int[] crop) throws Exception {
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap src = BitmapFactory.decodeFile(workingFile.getAbsolutePath(), opts);
+        if (src == null) throw new Exception("Cannot decode image");
+        Bitmap out = src;
+        try {
+            if (crop != null) {
+                int x = Math.max(0, Math.min(crop[0], src.getWidth() - 1));
+                int y = Math.max(0, Math.min(crop[1], src.getHeight() - 1));
+                int w = Math.max(1, Math.min(crop[2], src.getWidth() - x));
+                int h = Math.max(1, Math.min(crop[3], src.getHeight() - y));
+                out = Bitmap.createBitmap(src, x, y, w, h);
+            } else {
+                Matrix matrix = new Matrix();
+                switch (op) {
+                    case "left" -> matrix.postRotate(-90);
+                    case "right" -> matrix.postRotate(90);
+                    case "flipH" -> matrix.postScale(-1, 1);
+                    default -> matrix.postScale(1, -1);
+                }
+                out = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), matrix, true);
+            }
+            try (FileOutputStream fos = new FileOutputStream(workingFile)) {
+                // Match the file's real format; PNG bytes inside a .jpg corrupt it.
+                if (isJpeg) {
+                    out.compress(Bitmap.CompressFormat.JPEG, 95, fos);
+                } else {
+                    out.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                }
+            }
+            preserveMetadata();
+        } finally {
+            if (out != src) out.recycle();
+            src.recycle();
+        }
+    }
+
+    /** Cache snapshot of the original's metadata: re-encodes (resize, rotate,
+     *  lossy crop) copy their EXIF from here so tags survive pixel operations. */
+    private File metadataSource;
+
+    private File metadataSourceFile() {
+        if (metadataSource == null) {
+            metadataSource = new File(getCacheDir(), "imageedit_exif_" + System.currentTimeMillis()
+                    + (isJpeg ? ".jpg" : ".png"));
+            try {
+                copyFile(new File(originalPath), metadataSource);
+            } catch (Exception ignored) {
+            }
+        }
+        return metadataSource;
+    }
+
+    /** Copies every EXIF tag (except orientation) from the metadata snapshot
+     *  onto the re-encoded working file, so resized/rotated images keep their
+     *  Date Taken, GPS, camera tags etc. */
+    private void preserveMetadata() {
+        try {
+            ExifInterface src = new ExifInterface(metadataSourceFile().getAbsolutePath());
+            ExifInterface dst = new ExifInterface(workingFile.getAbsolutePath());
+            String[] tags = {
+                    ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL,
+                    ExifInterface.TAG_DATETIME_DIGITIZED, ExifInterface.TAG_MAKE,
+                    ExifInterface.TAG_MODEL, ExifInterface.TAG_FLASH,
+                    ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_EXPOSURE_TIME,
+                    ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, ExifInterface.TAG_FOCAL_LENGTH,
+                    ExifInterface.TAG_WHITE_BALANCE, ExifInterface.TAG_ISO_SPEED_RATINGS,
+                    ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF,
+                    ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF,
+                    ExifInterface.TAG_GPS_ALTITUDE, ExifInterface.TAG_GPS_ALTITUDE_REF,
+                    ExifInterface.TAG_GPS_TIMESTAMP, ExifInterface.TAG_GPS_DATESTAMP,
+                    ExifInterface.TAG_IMAGE_DESCRIPTION, ExifInterface.TAG_ARTIST,
+                    ExifInterface.TAG_COPYRIGHT, ExifInterface.TAG_SOFTWARE,
+                    ExifInterface.TAG_X_RESOLUTION, ExifInterface.TAG_Y_RESOLUTION,
+                    ExifInterface.TAG_RESOLUTION_UNIT, ExifInterface.TAG_SUBSEC_TIME
+            };
+            boolean any = false;
+            for (String tag : tags) {
+                String value = src.getAttribute(tag);
+                if (value != null) {
+                    dst.setAttribute(tag, value);
+                    any = true;
+                }
+            }
+            if (any) {
+                dst.saveAttributes();
+                if (isJpeg) JpegMetaStrip.fixJpegMarkerOrder(workingFile);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Persists the working copy to the original location: .bak backup first,
+     *  then copy + restore modification time. Throws on failure so callers can
+     *  surface the error instead of silently leaving the edit in cache only. */
+    private void persistWorkingToOriginal() throws Exception {
+        File original = new File(originalPath);
+        long mtimeToPreserve = targetMtime > 0 ? targetMtime : original.lastModified();
+        try {
+            File bak = new File(originalPath + ".bak");
+            copyFile(original, bak);
+            if (mtimeToPreserve > 0) bak.setLastModified(mtimeToPreserve);
+        } catch (Exception ignored) {
+        }
+        copyFile(workingFile, original);
+        if (mtimeToPreserve > 0) {
+            try {
+                original.setLastModified(mtimeToPreserve);
+                PrivilegeManager.Files.touchMtime(ImageEditActivity.this, originalPath, mtimeToPreserve);
+            } catch (Exception ignored) {
+            }
+        }
+        // Keep the metadata snapshot in sync with what now lives at the original
+        // path so later pixel operations still copy the right tags.
+        metadataSource = null;
+    }
+
+    private void resetOrientationTag() {
+        try {
+            ExifInterface exif = new ExifInterface(workingFile.getAbsolutePath());
+            exif.setAttribute(ExifInterface.TAG_ORIENTATION, String.valueOf(ExifInterface.ORIENTATION_NORMAL));
+            exif.saveAttributes();
+            if (isJpeg) JpegMetaStrip.fixJpegMarkerOrder(workingFile);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void showExifEditor() {
+        String[] tags = {
+                ExifInterface.TAG_IMAGE_DESCRIPTION, ExifInterface.TAG_ARTIST,
+                ExifInterface.TAG_COPYRIGHT, ExifInterface.TAG_SOFTWARE};
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(16);
+        root.setPadding(pad, pad / 2, pad, 0);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(fields, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360)));
+        List<EditText> inputs = new ArrayList<>();
+
+        EditText dateTakenInput = new EditText(this);
+        EditText mtimeInput = new EditText(this);
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+
+        try {
+            ExifInterface exif = new ExifInterface(workingFile.getAbsolutePath());
+            for (String tag : tags) {
+                TextView label = new TextView(this);
+                label.setTextSize(13);
+                label.setText(tag);
+                fields.addView(label);
+                EditText input = new EditText(this);
+                String val = exif.getAttribute(tag);
+                input.setText(val == null ? "" : val);
+                input.setSingleLine(true);
+                fields.addView(input);
+                inputs.add(input);
+            }
+
+            // 1. Date taken
+            TextView dateTakenLabel = new TextView(this);
+            dateTakenLabel.setTextSize(13);
+            dateTakenLabel.setText(getString(R.string.date_taken));
+            dateTakenLabel.setPadding(0, dp(8), 0, 0);
+            fields.addView(dateTakenLabel);
+
+            LinearLayout dateTakenRow = new LinearLayout(this);
+            dateTakenRow.setOrientation(LinearLayout.HORIZONTAL);
+            dateTakenRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            String origDate = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL);
+            long parsedTaken = parseDateTime(origDate);
+            if (parsedTaken > 0) {
+                dateTakenInput.setText(sdf.format(new Date(parsedTaken)));
+            } else {
+                dateTakenInput.setText(origDate != null ? origDate : "");
+            }
+            dateTakenInput.setSingleLine(true);
+            dateTakenRow.addView(dateTakenInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+
+            ImageView dateTakenPickerBtn = new ImageView(this);
+            dateTakenPickerBtn.setImageResource(R.drawable.ic_calendar_today_24);
+            int iconPad = dp(8);
+            dateTakenPickerBtn.setPadding(iconPad, iconPad, iconPad, iconPad);
+            dateTakenPickerBtn.setOnClickListener(v -> showDateTimePicker(dateTakenInput, sdf));
+            dateTakenRow.addView(dateTakenPickerBtn);
+            fields.addView(dateTakenRow);
+
+            // 2. Last modified time
+            TextView mtimeLabel = new TextView(this);
+            mtimeLabel.setTextSize(13);
+            mtimeLabel.setText(getString(R.string.sort_by_modified_time));
+            mtimeLabel.setPadding(0, dp(8), 0, 0);
+            fields.addView(mtimeLabel);
+
+            LinearLayout mtimeRow = new LinearLayout(this);
+            mtimeRow.setOrientation(LinearLayout.HORIZONTAL);
+            mtimeRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            long curMtime = targetMtime > 0 ? targetMtime : -1L;
+            if (curMtime <= 0 && originalPath != null) {
+                curMtime = new File(originalPath).lastModified();
+                if (curMtime <= 0) {
+                    try {
+                        curMtime = PrivilegeManager.Files.getMtime(this, originalPath);
+                    } catch (Exception ignored) {}
+                }
+            }
+            if (curMtime <= 0) {
+                String dtTag = exif.getAttribute(ExifInterface.TAG_DATETIME);
+                curMtime = parseDateTime(dtTag);
+            }
+            if (curMtime <= 0) curMtime = workingFile.lastModified();
+            if (curMtime <= 0) curMtime = System.currentTimeMillis();
+            mtimeInput.setText(sdf.format(new Date(curMtime)));
+            mtimeInput.setSingleLine(true);
+            mtimeRow.addView(mtimeInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+
+            ImageView mtimePickerBtn = new ImageView(this);
+            mtimePickerBtn.setImageResource(R.drawable.ic_calendar_today_24);
+            mtimePickerBtn.setPadding(iconPad, iconPad, iconPad, iconPad);
+            mtimePickerBtn.setOnClickListener(v -> showDateTimePicker(mtimeInput, sdf));
+            mtimeRow.addView(mtimePickerBtn);
+            fields.addView(mtimeRow);
+
+        } catch (Exception e) {
+            showError(getString(R.string.img_no_exif));
+            return;
+        }
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.img_exif))
+                .setView(root)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(getString(R.string.save), (d, w) -> {
+                    AppExecutors.io().execute(() -> {
+                        try {
+                            ExifInterface exif = new ExifInterface(workingFile.getAbsolutePath());
+                            for (int i = 0; i < tags.length; i++) {
+                                String text = inputs.get(i).getText() == null ? "" : inputs.get(i).getText().toString();
+                                exif.setAttribute(tags[i], text);
+                            }
+
+                            // Save Date Taken
+                            String takenText = dateTakenInput.getText() == null ? "" : dateTakenInput.getText().toString().trim();
+                            if (!takenText.isEmpty()) {
+                                long takenMillis = parseDateTime(takenText);
+                                SimpleDateFormat exifSdf = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US);
+                                String formattedTaken = takenMillis > 0 ? exifSdf.format(new Date(takenMillis)) : takenText;
+                                exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, formattedTaken);
+                                exif.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, formattedTaken);
+                            } else {
+                                exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, null);
+                                exif.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, null);
+                            }
+
+                            // Save Mtime to ExifInterface and file system
+                            String mtimeText = mtimeInput.getText() == null ? "" : mtimeInput.getText().toString().trim();
+                            long parsedMtime = parseDateTime(mtimeText);
+                            if (parsedMtime > 0) {
+                                targetMtime = parsedMtime;
+                                SimpleDateFormat exifSdf = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US);
+                                exif.setAttribute(ExifInterface.TAG_DATETIME, exifSdf.format(new Date(parsedMtime)));
+                            }
+
+                            exif.saveAttributes();
+                            if (isJpeg) JpegMetaStrip.fixJpegMarkerOrder(workingFile);
+                            // Keep the snapshot in sync so later re-encodes
+                            // (resize/rotate) carry the edited tags forward.
+                            metadataSource = null;
+
+                            if (parsedMtime > 0) {
+                                workingFile.setLastModified(parsedMtime);
+                                if (originalPath != null) {
+                                    new File(originalPath).setLastModified(parsedMtime);
+                                    try {
+                                        PrivilegeManager.Files.touchMtime(ImageEditActivity.this, originalPath, parsedMtime);
+                                    } catch (Exception ignored) {}
+                                }
+                            }
+
+                            if (originalPath != null) {
+                                scanMediaFile(originalPath);
+                            }
+
+                            dirty = true;
+                            AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                                updateInfo();
+                                showError(getString(R.string.img_exif_saved));
+                            });
+                        } catch (Exception e) {
+                            AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> showError(e.getMessage() != null ? e.getMessage() : e.toString()));
+                        }
+                    });
+                }).show();
+    }
+
+    private void showDateTimePicker(EditText targetInput, SimpleDateFormat sdf) {
+        long current = parseDateTime(targetInput.getText() != null ? targetInput.getText().toString().trim() : "");
+        if (current <= 0) current = System.currentTimeMillis();
+
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(current);
+        int year = cal.get(Calendar.YEAR);
+        int month = cal.get(Calendar.MONTH);
+        int day = cal.get(Calendar.DAY_OF_MONTH);
+        int hour = cal.get(Calendar.HOUR_OF_DAY);
+        int minute = cal.get(Calendar.MINUTE);
+
+        new DatePickerDialog(this, (dp, y, m, d) ->
+                new TimePickerDialog(this, (tp, h, min) -> {
+                    Calendar res = Calendar.getInstance();
+                    res.set(y, m, d, h, min, 0);
+                    targetInput.setText(sdf.format(new Date(res.getTimeInMillis())));
+                }, hour, minute, true).show(), year, month, day).show();
+    }
+
+    private static long parseDateTime(String str) {
+        if (str == null || str.trim().isEmpty()) return -1;
+        String[] patterns = {
+                "yyyy-MM-dd HH:mm:ss",
+                "yyyy:MM:dd HH:mm:ss",
+                "yyyy-MM-dd HH:mm",
+                "yyyy/MM/dd HH:mm:ss",
+                "yyyy-MM-dd"
+        };
+        for (String pattern : patterns) {
+            try {
+                SimpleDateFormat sdf = new SimpleDateFormat(pattern, Locale.US);
+                sdf.setLenient(false);
+                Date date = sdf.parse(str.trim());
+                if (date != null) return date.getTime();
+            } catch (Exception ignored) {}
+        }
+        try {
+            long millis = Long.parseLong(str.trim());
+            if (millis > 0) return millis;
+        } catch (Exception ignored) {}
+        return -1;
+    }
+
+    private void confirmStripMetadata() {
+        if (!isJpeg) {
+            showError(getString(R.string.img_only_jpeg));
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.img_strip_meta))
+                .setMessage(getString(R.string.img_strip_msg))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(getString(R.string.img_strip), (d, w) -> {
+                    ProgressManager pm = new ProgressManager(this, true).show();
+                    AppExecutors.io().execute(() -> {
+                        try {
+                            JpegMetaStrip.stripFile(workingFile);
+                            readDims();
+                            dirty = true;
+                            pm.dismiss();
+                            AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                                reloadPreview();
+                                updateInfo();
+                                showError(getString(R.string.img_meta_stripped));
+                            });
+                        } catch (Exception e) {
+                            pm.dismiss();
+                            AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> showError(e.getMessage() != null ? e.getMessage() : e.toString()));
+                        }
+                    });
+                }).show();
+    }
+
+    private boolean allowLossyCrop;
+
+    private boolean hasCrop() {
+        RectF crop = cropImageRect;
+        return crop != null && crop.width() > 0 && crop.height() > 0
+                && (crop.width() < imgW || crop.height() < imgH || crop.left > 0 || crop.top > 0);
+    }
+
+    private void saveAndFinish() {
+        if (!dirty && !hasCrop()) {
+            setResult(RESULT_CANCELED);
+            finish();
+            return;
+        }
+        if (hasCrop() && isJpeg && !allowLossyCrop && !PrivilegeManager.Native.loadJpegtranJni(this)) {
+            DialogUtil.showHorizontal(new MaterialAlertDialogBuilder(this)
+                    .setTitle(getString(R.string.img_crop_quality))
+                    .setMessage(getString(R.string.img_crop_msg))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setNeutralButton(getString(R.string.img_standard_crop), (d, w) -> {
+                        allowLossyCrop = true;
+                        doSave();
+                    })
+                    .setPositiveButton(getString(R.string.img_lossless), (d, w) -> PrivilegeManager.Native.ensureJpegtran(this,
+                            new PrivilegeManager.Native.ReadyCallback() {
+                                public void onReady() {
+                                    doSave();
+                                }
+
+                                public void onError(String message) {
+                                    showError(message);
+                                }
+                            })));
+            return;
+        }
+        doSave();
+    }
+
+    private void applyLossyCrop(File file, int x, int y, int w, int h) throws Exception {
+        // caller persists metadata after this via preserveMetadata() in doSave crop branch
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap src = BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
+        if (src == null) throw new Exception("Cannot decode image");
+        try {
+            x = Math.max(0, Math.min(x, src.getWidth() - 1));
+            y = Math.max(0, Math.min(y, src.getHeight() - 1));
+            w = Math.max(1, Math.min(w, src.getWidth() - x));
+            h = Math.max(1, Math.min(h, src.getHeight() - y));
+            Bitmap out = Bitmap.createBitmap(src, x, y, w, h);
+            try {
+                try (FileOutputStream fos = new FileOutputStream(file)) {
+                    out.compress(Bitmap.CompressFormat.JPEG, 95, fos);
+                }
+            } finally {
+                if (out != src) out.recycle();
+            }
+        } finally {
+            src.recycle();
+        }
+    }
+
+    private void doSave() {
+        final boolean lossy = allowLossyCrop;
+        allowLossyCrop = false;
+        boolean hasCrop = hasCrop();
+        ProgressManager pm = new ProgressManager(this, true).show();
+        AppExecutors.io().execute(() -> {
+            try {
+                if (hasCrop) {
+                    RectF crop = cropImageRect;
+                    int x = Math.round(crop.left);
+                    int y = Math.round(crop.top);
+                    int w = Math.round(crop.width());
+                    int h = Math.round(crop.height());
+                    boolean cropped = false;
+                    if (isJpeg && !lossy) {
+                        ensureJniBlocking();
+                        int lx = x - x % 16;
+                        int ly = y - y % 16;
+                        int lw = w - w % 16;
+                        int lh = h - h % 16;
+                        if (lw > 0 && lh > 0) {
+                            File tmp = null;
+                            try {
+                                tmp = File.createTempFile("crop-", ".jpg", getCacheDir());
+                                PrivilegeManager.Native.runJpegtranJni(this, JpegtranJni.OP_CROP,
+                                        workingFile.getAbsolutePath(), tmp.getAbsolutePath(), lw, lh, lx, ly);
+                                copyFile(tmp, workingFile);
+                                cropped = true;
+                            } catch (Throwable ignored) {
+                                // Keep the original and use the standard crop below.
+                            } finally {
+                                if (tmp != null) tmp.delete();
+                            }
+                        }
+                    }
+                    if (!cropped) {
+                        if (isJpeg) {
+                            applyLossyCrop(workingFile, x, y, w, h);
+                        } else {
+                            applyBitmapOp(null, new int[]{x, y, w, h});
+                        }
+                    }
+                    resetOrientationTag();
+                }
+                if (fromShared) {
+                    pm.dismiss();
+                    AppExecutors.runOnUiIfAlive(ImageEditActivity.this, this::promptSharedSaveLocation);
+                    return;
+                }
+                File original = new File(originalPath);
+                long mtimeToPreserve = targetMtime > 0 ? targetMtime : original.lastModified();
+                if (hasCrop || hasPixelEdits) {
+                    try {
+                        File bak = new File(originalPath + ".bak");
+                        copyFile(original, bak);
+                        if (mtimeToPreserve > 0) bak.setLastModified(mtimeToPreserve);
+                        scanMediaFile(bak.getAbsolutePath());
+                    } catch (Exception ignored) {
+                    }
+                }
+                copyFile(workingFile, original);
+                if (mtimeToPreserve > 0) {
+                    try {
+                        original.setLastModified(mtimeToPreserve);
+                        PrivilegeManager.Files.touchMtime(ImageEditActivity.this, originalPath, mtimeToPreserve);
+                    } catch (Exception ignored) {
+                    }
+                }
+                scanMediaFile(originalPath);
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    setResult(RESULT_OK);
+                    finish();
+                });
+            } catch (Exception e) {
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> showError(e.getMessage() != null ? e.getMessage() : e.toString()));
+            }
+        });
+    }
+
+    private void promptSharedSaveLocation() {
+        File pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
+        FilePickerDialog.Properties props = new FilePickerDialog.Properties();
+        props.selection_mode = FilePickerDialog.SINGLE_MODE;
+        props.selection_type = FilePickerDialog.DIR_SELECT;
+        props.preferenceKey = "image_edit_save_folder";
+        if (pictures != null && pictures.isDirectory()) props.offset = pictures;
+        FilePickerDialog picker = new FilePickerDialog(this, props);
+        picker.setTitle(getString(R.string.save_to_folder));
+        picker.setDialogSelectionListener(files -> {
+            if (files == null || files.length == 0 || files[0] == null) {
+                setResult(RESULT_CANCELED);
+                finish();
+                return;
+            }
+            saveSharedToFolder(new File(files[0]));
+        });
+        picker.show();
+    }
+
+    private void saveSharedToFolder(File dir) {
+        ProgressManager pm = new ProgressManager(this, true).show();
+        AppExecutors.io().execute(() -> {
+            try {
+                String name = sharedName != null ? sharedName : new File(originalPath).getName();
+                File dest = new File(dir, name);
+                int copy = 1;
+                while (dest.exists()) {
+                    int dot = name.lastIndexOf('.');
+                    String base = dot > 0 ? name.substring(0, dot) : name;
+                    String ext = dot > 0 ? name.substring(dot) : "";
+                    dest = new File(dir, base + " (" + (++copy) + ")" + ext);
+                }
+                copyFile(workingFile, dest);
+                final String savedPath = dest.getAbsolutePath();
+                scanMediaFile(savedPath);
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> {
+                    showError(getString(R.string.logger_saved_to, savedPath));
+                    finish();
+                });
+            } catch (Exception e) {
+                pm.dismiss();
+                AppExecutors.runOnUiIfAlive(ImageEditActivity.this, () -> showError(e.getMessage() != null ? e.getMessage() : e.toString()));
+            }
+        });
+    }
+
+    private void scanMediaFile(String path) {
+        if (path == null) return;
+        try {
+            MediaScannerConnection.scanFile(this, new String[]{path}, null, null);
+            if (path.startsWith("/data/media/0/")) {
+                String emulated = "/storage/emulated/0/" + path.substring("/data/media/0/".length());
+                MediaScannerConnection.scanFile(this, new String[]{emulated}, null, null);
+            } else if (path.startsWith("/data/media/")) {
+                String emulated = "/storage/emulated/" + path.substring("/data/media/".length());
+                MediaScannerConnection.scanFile(this, new String[]{emulated}, null, null);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void confirmExit() {
+        if (!dirty && !hasCrop()) {
+            setResult(RESULT_CANCELED);
+            finish();
+            return;
+        }
+        DialogUtil.showHorizontal(new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.unsaved_changes))
+                .setMessage(getString(R.string.save_before_exit))
+                .setPositiveButton(getString(R.string.save), (d, w) -> saveAndFinish())
+                .setNegativeButton(getString(R.string.discard), (d, w) -> {
+                    setResult(RESULT_CANCELED);
+                    finish();
+                })
+                .setNeutralButton(android.R.string.cancel, null));
+    }
+
+    @Override
+    public void onBackPressed() {
+        confirmExit();
+    }
+
+    protected void onDestroy() {
+        if (shouldDiscardStateOnDestroy()) {
+            try {
+                if (workingFile != null) workingFile.delete();
+            } catch (Exception ignored) {
+            }
+        }
+        super.onDestroy();
+    }
+
+    private void copyFile(File src, File dst) throws Exception {
+        try {
+            PrivilegeManager.Files.copyFile(this, src.getAbsolutePath(), dst.getAbsolutePath(), PrivilegeManager.Files.needsElevated(this, src.getAbsolutePath()) || PrivilegeManager.Files.needsElevated(this, dst.getAbsolutePath()));
+            return;
+        } catch (Exception e) {
+            // Fall back to direct stream or executeFs
+            try (InputStream in = new FileInputStream(src); OutputStream os = new FileOutputStream(dst)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) != -1) os.write(buf, 0, n);
+                return;
+            } catch (Exception directError) {
+                try {
+                    if (PrivilegeManager.Root.isRootAvailable(this)) {
+                        PrivilegeManager.Root.copyFile(this, src.getAbsolutePath(), dst.getAbsolutePath());
+                        return;
+                    }
+                } catch (Exception ignored) {}
+                throw e;
+            }
+        }
+    }
+
+    private void showError(String message) {
+        Extensions.showMessage(this, message);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+}

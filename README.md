@@ -1,0 +1,47 @@
+# FileSphere
+
+![FileSphere](site/assets/logo.png)
+
+**Versão atual: 0.2**
+
+
+Gerenciador de arquivos Android de dois painéis, mantido por Shark. Reúne navegação e operações com arquivos, ferramentas para APKs, editores, recursos de rede, plugins e utilitários de sistema.
+
+## Créditos e origem
+
+O rebrand, as alterações desta distribuição e a manutenção atual são de **Shark**: [GitHub @sharkzzkk](https://github.com/sharkzzkk) · [WhatsApp +55 98 98156-4948](https://wa.me/5598981564948).
+
+O FileSphere é baseado no [MP Manager](https://github.com/AbdurazaaqMohammed/MP-Manager), criado por **Abdurazaaq Mohammed e contribuidores**. O projeto não é uma publicação oficial do MP Manager. O código derivado está licenciado sob a **GNU GPL versão 3**; consulte [LICENSE](LICENSE) e os créditos de código aberto em **Sobre**.
+
+## Recursos
+
+- Navegação de arquivos em dois painéis, com operações, visualização e suporte a arquivos compactados.
+- Ferramentas para APKs, edição de texto e binários e utilitários de sistema.
+- Recursos de rede, plugins e pacotes de ferramentas.
+
+## Organização do código
+
+O projeto segue a estrutura Android multi-módulo: cada módulo mantém seus próprios source sets em `src/main` e `src/test` (`app/src`, `modules/sdk/src`, `modules/plugin-sdk/src` etc.). O código do app fica separado por funcionalidade em `app/src/main/java/.../feature/`; bibliotecas, plugins e componentes vendorizados permanecem nos módulos/diretórios próprios para preservar o grafo Gradle e os avisos de licença. Consulte [AI Code Assistant](docs/AI_CODE_ASSISTANT.md) para detalhes da feature e arquitetura.
+
+## Compilar
+
+Abra o projeto no Android Studio ou configure JDK 21, Android SDK Platform 36 e NDK 29.0.14206865. A versão mínima do app é Android 6.0 (API 23). A compilação ainda pode exigir SDKs e dependências listados pelo Gradle.
+
+O `targetSdk` está definido em 28 porque o runtime PRoot precisa executar binários extraídos para o diretório privado gravável do app. O Android documenta a restrição de `execve()` para apps que miram API 29 ou superior em [Behavior changes: apps targeting API 29+](https://developer.android.com/about/versions/10/behavior-changes-10).
+
+Na raiz do repositório, compile uma variante:
+
+```sh
+./gradlew :app:assembleFullDebug
+./gradlew :app:assembleLiteDebug
+```
+
+A variante `full` inclui componentes adicionais de patch do LSPatch; `lite` omite esse conjunto. Os APKs gerados ficam em `app/build/outputs/apk/`.
+
+## PRoot, fontes e licenças de terceiros
+
+Os executáveis Android do PRoot são fornecidos por ABI em `app/src/main/assets/proot-android/`; os hashes dos arquivos estão em `SHA256SUMS`. Fontes arquivadas e scripts de build ficam em `third_party/proot-android/`. PRoot está sob GPL-2.0; Talloc, incluído estaticamente no runtime selecionado, está sob LGPL-3.0-or-later. Os avisos e textos completos estão disponíveis em **Sobre** e junto às fontes.
+
+O instalador usa a imagem oficial [Debian Trixie slim no Docker Hub](https://hub.docker.com/_/debian). Ele seleciona uma arquitetura suportada e confere o SHA-256 de cada camada OCI antes de extrair a rootfs.
+
+Preserve os avisos de autoria e as licenças ao modificar ou redistribuir o código e os binários incluídos.

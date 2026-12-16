@@ -1,0 +1,113 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <io.github.ratul.topactivity.ui.OutlinedTextView
+            android:id="@+id/app_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:padding="8dp"
+            android:text="@android:string/unknownName"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/historyBtn"
+            android:layout_width="@dimen/popupWindowIconSize"
+            android:layout_height="@dimen/popupWindowIconSize"
+            android:layout_gravity="center"
+            android:contentDescription="@string/activity_history"
+            android:background="?selectableItemBackground"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overlay_history" />
+
+        <ImageView
+            android:id="@+id/inspectBtn"
+            android:layout_width="@dimen/popupWindowIconSize"
+            android:layout_height="@dimen/popupWindowIconSize"
+            android:layout_gravity="center"
+            android:background="?selectableItemBackground"
+            android:contentDescription="@string/inspect_mode"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overlay_inspect" />
+
+        <ImageView
+            android:id="@+id/closeBtn"
+            android:layout_width="@dimen/popupWindowIconSize"
+            android:layout_height="@dimen/popupWindowIconSize"
+            android:layout_gravity="center"
+            android:background="?selectableItemBackground"
+            android:contentDescription="@android:string/cancel"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overlay_close" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <io.github.ratul.topactivity.ui.OutlinedTextView
+            android:layout_width="84dp"
+            android:layout_height="match_parent"
+            android:layout_marginTop="1dp"
+            android:layout_marginEnd="1dp"
+            android:gravity="center"
+            android:padding="8dp"
+            android:text="@string/package_label"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <io.github.ratul.topactivity.ui.OutlinedTextView
+            android:id="@+id/package_name"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginTop="1dp"
+            android:padding="8dp"
+            android:singleLine="false"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <io.github.ratul.topactivity.ui.OutlinedTextView
+            android:layout_width="84dp"
+            android:layout_height="match_parent"
+            android:layout_marginTop="1dp"
+            android:layout_marginEnd="1dp"
+            android:gravity="center"
+            android:padding="8dp"
+            android:text="@string/class_label"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <io.github.ratul.topactivity.ui.OutlinedTextView
+            android:id="@+id/class_name"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginTop="1dp"
+            android:padding="8dp"
+            android:singleLine="false"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

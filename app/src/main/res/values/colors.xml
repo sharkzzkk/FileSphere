@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+    <color name="md_theme_primary">#AAC7FF</color>
+    <color name="liquid_glass_fill_top">#F7FFFFFF</color>
+    <color name="liquid_glass_fill_bottom">#EAF1FAFF</color>
+    <color name="liquid_glass_stroke">#99FFFFFF</color>
+    <color name="liquid_glass_row_fill">#72FFFFFF</color>
+    <color name="liquid_glass_row_stroke">#28FFFFFF</color>
+</resources>

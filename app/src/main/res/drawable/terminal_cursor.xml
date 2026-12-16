@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Block cursor like Termux (API 29+ resizes it to one character cell in code). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <size android:width="8dp" android:height="17dp" />
+    <solid android:color="#B3FFFFFF" />
+</shape>

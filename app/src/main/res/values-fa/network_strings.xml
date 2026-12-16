@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="network_smb_tab">SMB</string>
+<string name="webdav_client">WebDAV</string>
+<string name="network_webdav_address">https://server/dav/collection/</string>
+</resources>

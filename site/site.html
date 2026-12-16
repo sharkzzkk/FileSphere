@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Publicação do Site — FileSphere</title>
+  <meta name="description" content="Documentação de publicação do site do FileSphere: estrutura, GitHub Actions e GitHub Pages.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="FileSphere - Início">
+        <img class="brand-logo" src="./assets/logo.png" alt="Logo do FileSphere">
+        <div>
+          <span class="brand-name">FileSphere</span>
+          <span class="brand-tag">Documentação oficial do projeto</span>
+        </div>
+      </a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="./index.html">Visão geral</a>
+        <a href="./terminal-extension.html">Terminal Extension</a>
+        <a class="active" href="./site.html">Publicação do site</a>
+        <a href="https://github.com/sharkzzkk/X-File-Manager" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container docs-layout">
+    <aside class="docs-aside" aria-label="Sumário">
+      <h4>Sumário</h4>
+      <a href="#visao-geral">Visão geral</a>
+      <a href="#estrutura">Estrutura</a>
+      <a href="#workflow">Workflow</a>
+      <a href="#publicacao">Publicação</a>
+      <a href="#edicao">Edição</a>
+      <a href="#teste-local">Teste local</a>
+    </aside>
+
+    <div class="docs-content">
+      <section class="doc-block" id="visao-geral">
+        <div class="section-kicker">Infraestrutura</div>
+        <h2>Publicação do site</h2>
+        <p>
+          O site de documentação do FileSphere é estático (HTML/CSS) e publicado no <strong>GitHub Pages</strong> por meio de
+          <strong>GitHub Actions</strong>. O objetivo é manter uma documentação profissional, leve e fácil de atualizar junto com o projeto.
+        </p>
+        <div class="note">
+          <strong>Modelo:</strong> sem framework de build no frontend. A pasta <code>site/</code> é a fonte; o workflow copia para <code>dist/</code> e publica.
+        </div>
+      </section>
+
+      <section class="doc-block" id="estrutura">
+        <div class="section-kicker">Estrutura</div>
+        <h2>Estrutura de arquivos</h2>
+        <pre><code>.
+├── .github/
+│   └── workflows/
+│       └── pages.yml              # Build e deploy no GitHub Pages
+└── site/
+    ├── assets/
+    │   └── logo.png               # Logo do projeto
+    ├── index.html                 # Visão geral
+    ├── terminal-extension.html    # Documentação técnica do terminal
+    ├── site.html                  # Documentação de publicação
+    ├── styles.css                 # Estilo global (preto e branco)
+    └── .nojekyll                  # Desativa processamento Jekyll</code></pre>
+      </section>
+
+      <section class="doc-block" id="workflow">
+        <div class="section-kicker">Automação</div>
+        <h2>Workflow do GitHub Actions</h2>
+        <p>Arquivo: <code>.github/workflows/pages.yml</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Etapa</th><th>Ação</th></tr></thead>
+            <tbody>
+              <tr><td>Trigger</td><td>Push em <code>main</code>/<code>master</code> ou execução manual (<code>workflow_dispatch</code>).</td></tr>
+              <tr><td>Build</td><td>Copia <code>site/</code> para <code>dist/</code> e inclui docs de referência em <code>dist/docs/raw/</code>.</td></tr>
+              <tr><td>Metadados</td><td>Injeta SHA e data/hora do build nos placeholders do HTML.</td></tr>
+              <tr><td>Deploy</td><td>Publica o artefato no GitHub Pages com <code>actions/deploy-pages</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note muted-note">
+          <strong>Permissões:</strong> o workflow usa <code>contents: read</code>, <code>pages: write</code> e <code>id-token: write</code>.
+        </div>
+      </section>
+
+      <section class="doc-block" id="publicacao">
+        <div class="section-kicker">Deploy</div>
+        <h2>Como publicar</h2>
+        <ol>
+          <li>Faça commit e push dos arquivos no GitHub (incluindo <code>site/</code> e <code>.github/workflows/pages.yml</code>).</li>
+          <li>No repositório, abra <strong>Settings &gt; Pages</strong>.</li>
+          <li>Em <strong>Build and deployment</strong>, selecione <strong>Source: GitHub Actions</strong>.</li>
+          <li>Execute o workflow (push ou manualmente em <strong>Actions</strong>).</li>
+          <li>Após o job concluir, a URL do site será exibida no ambiente <code>github-pages</code>.</li>
+        </ol>
+      </section>
+
+      <section class="doc-block" id="edicao">
+        <div class="section-kicker">Manutenção</div>
+        <h2>Como editar a documentação</h2>
+        <ul class="clean-list">
+          <li><strong>Conteúdo principal:</strong> <code>site/index.html</code></li>
+          <li><strong>Documentação técnica do terminal:</strong> <code>site/terminal-extension.html</code></li>
+          <li><strong>Visual/layout:</strong> <code>site/styles.css</code></li>
+          <li><strong>Logo/imagens:</strong> <code>site/assets/</code></li>
+          <li><strong>Deploy:</strong> <code>.github/workflows/pages.yml</code></li>
+        </ul>
+        <p>Ao alterar o comportamento do Terminal Extension, atualize também a matriz de compatibilidade e a seção de troubleshooting.</p>
+      </section>
+
+      <section class="doc-block" id="teste-local">
+        <div class="section-kicker">Validação</div>
+        <h2>Teste local</h2>
+        <pre><code>python3 -m http.server 8000 --directory site
+# abrir http://localhost:8000</code></pre>
+        <p class="muted">Como o site é estático, também é possível abrir os arquivos diretamente no navegador, mas o servidor local reproduz melhor a navegação.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/logo.png" alt="Logo FileSphere">
+        <div>
+          <div class="footer-title">FileSphere</div>
+          <div class="footer-text">Documentação de publicação (GitHub Pages).<br>Build: __BUILD_SHA__ · __BUILD_TIME__</div>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="./index.html">Visão geral</a>
+        <a href="./terminal-extension.html">Terminal Extension</a>
+        <a href="https://github.com/sharkzzkk/X-File-Manager" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

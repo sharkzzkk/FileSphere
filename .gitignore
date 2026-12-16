@@ -1,0 +1,29 @@
+# Gradle and Android build outputs
+.gradle/
+**/build/
+*.apk
+*.aab
+*.apks
+
+# Local Android SDK configuration
+local.properties
+
+# IDE files
+.idea/
+*.iml
+.externalNativeBuild/
+.cxx/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Local logs and temporary output
+*.log
+/tmp/
+/output/
+
+# Local release signing material (never commit this file)
+release.keystore

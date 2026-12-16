@@ -1,0 +1,19 @@
+--- a/src/loader/loader-info.awk
++++ b/src/loader/loader-info.awk
+@@ -1,5 +1,15 @@
+ # Note: This file is included only for targets which have pokedata workaround
+-/\ypokedata_workaround\y/{pokedata_workaround=strtonum("0x" $2)}
+-/\y_start\y/{start=strtonum("0x" $2)}
++function hexnum(value,    i, digit, result) {
++	sub(/^0[xX]/, "", value)
++	result = 0
++	for (i = 1; i <= length(value); i++) {
++		digit = index("0123456789abcdef", tolower(substr(value, i, 1))) - 1
++		if (digit < 0) return 0
++		result = result * 16 + digit
++	}
++	return result
++}
++/\ypokedata_workaround\y/{pokedata_workaround=hexnum($2)}
++/\y_start\y/{start=hexnum($2)}
+ END {
