@@ -3,4 +3,6 @@
     <color name="liquid_glass_fill_top">#D92A303B</color>
     <color name="liquid_glass_fill_bottom">#E61B202A</color>
     <color name="liquid_glass_stroke">#40FFFFFF</color>
+    <color name="liquid_glass_row_fill">#553A4352</color>
+    <color name="liquid_glass_row_stroke">#22FFFFFF</color>
 </resources>
