@@ -5,4 +5,6 @@
     <color name="liquid_glass_fill_top">#F7FFFFFF</color>
     <color name="liquid_glass_fill_bottom">#EAF1FAFF</color>
     <color name="liquid_glass_stroke">#99FFFFFF</color>
+    <color name="liquid_glass_row_fill">#72FFFFFF</color>
+    <color name="liquid_glass_row_stroke">#28FFFFFF</color>
 </resources>
