@@ -90,7 +90,7 @@
            android:largeHeap="true"
            android:theme="@style/Theme.MyApp.System"
            android:name="io.github.ratul.topactivity.App"
-           android:icon="@drawable/ic_logo"
+           android:icon="@drawable/filesphere_icon"
             android:supportsRtl="true"
            android:label="FileSphere">
         <activity
@@ -121,7 +121,7 @@
             android:name=".LauncherDefault"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
             android:label="FileSphere"
-            android:icon="@drawable/ic_logo"
+            android:icon="@drawable/filesphere_icon"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -133,7 +133,7 @@
             android:name=".LauncherCrimson"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
             android:label="FileSphere"
-            android:icon="@drawable/ic_logo"
+            android:icon="@drawable/filesphere_icon"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -145,7 +145,7 @@
             android:name=".LauncherEmerald"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
             android:label="FileSphere"
-            android:icon="@drawable/ic_logo"
+            android:icon="@drawable/filesphere_icon"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -157,7 +157,7 @@
             android:name=".LauncherAmber"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
             android:label="FileSphere"
-            android:icon="@drawable/ic_logo"
+            android:icon="@drawable/filesphere_icon"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -169,7 +169,7 @@
             android:name=".LauncherViolet"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
             android:label="FileSphere"
-            android:icon="@drawable/ic_logo"
+            android:icon="@drawable/filesphere_icon"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -181,7 +181,7 @@
             android:name=".LauncherMono"
             android:targetActivity="io.github.abdurazaaqmohammed.ui.main.MainActivity"
             android:label="FileSphere"
-            android:icon="@drawable/ic_logo"
+            android:icon="@drawable/filesphere_icon"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
