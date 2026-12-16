@@ -1,6 +1,6 @@
-# X FILE MANAGER
+# FileSphere
 
-![X File Manager](site/assets/logo.png)
+![FileSphere](site/assets/logo.svg)
 
 **Versão atual: 0.2**
 
@@ -11,7 +11,7 @@ Gerenciador de arquivos Android de dois painéis, mantido por Shark. Reúne nave
 
 O rebrand, as alterações desta distribuição e a manutenção atual são de **Shark**: [GitHub @sharkzzkk](https://github.com/sharkzzkk) · [WhatsApp +55 98 98156-4948](https://wa.me/5598981564948).
 
-O X FILE MANAGER é baseado no [MP Manager](https://github.com/AbdurazaaqMohammed/MP-Manager), criado por **Abdurazaaq Mohammed e contribuidores**. O projeto não é uma publicação oficial do MP Manager. O código derivado está licenciado sob a **GNU GPL versão 3**; consulte [LICENSE](LICENSE) e os créditos de código aberto em **Sobre**.
+O FileSphere é baseado no [MP Manager](https://github.com/AbdurazaaqMohammed/MP-Manager), criado por **Abdurazaaq Mohammed e contribuidores**. O projeto não é uma publicação oficial do MP Manager. O código derivado está licenciado sob a **GNU GPL versão 3**; consulte [LICENSE](LICENSE) e os créditos de código aberto em **Sobre**.
 
 ## Recursos
 
