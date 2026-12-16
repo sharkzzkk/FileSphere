@@ -12,23 +12,25 @@
         <RelativeLayout
             android:id="@+id/main"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" >
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_liquid_glass_ambient" >
 
             <LinearLayout
                 android:id="@+id/topBar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="@dimen/mp_toolbar_height"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="16dp"
                 android:layout_marginTop="8dp"
-                android:layout_marginEnd="12dp"
+                android:layout_marginEnd="16dp"
+                android:layout_marginBottom="6dp"
                 android:orientation="horizontal"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
                 android:background="@drawable/bg_liquid_glass_surface"
-                android:elevation="6dp"
+                android:elevation="4dp"
                 android:gravity="center_vertical">
 
                 <ImageView
@@ -38,8 +40,9 @@
                     android:padding="10dp"
                     android:scaleType="centerInside"
                     android:contentDescription="@string/menu"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="?attr/colorOnSurface"
+                    android:background="@drawable/ios27_icon_press"
+                    android:stateListAnimator="@animator/ios27_press_scale_strong"
+                    app:tint="?attr/colorPrimary"
                     android:src="@drawable/baseline_menu_24" />
 
                 <LinearLayout
@@ -55,8 +58,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
+                        android:textSize="17sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="-0.005"
+                        android:ellipsize="middle"
                         android:textColor="?attr/colorOnSurface"
                         android:contentDescription="@string/current_folder_path"/>
 
@@ -77,8 +82,9 @@
                     android:scaleType="centerInside"
                     android:src="@drawable/baseline_more_vert_24"
                     android:contentDescription="@string/more"
-                    app:tint="?attr/colorOnSurface"
-                    android:background="?attr/selectableItemBackgroundBorderless" />
+                    app:tint="?attr/colorPrimary"
+                    android:background="@drawable/ios27_icon_press"
+                    android:stateListAnimator="@animator/ios27_press_scale_strong" />
             </LinearLayout>
 
             <LinearLayout
@@ -103,7 +109,9 @@
                         <modder.hub.dexeditor.views.FastScrollerRecyclerView
                             android:id="@+id/listViewPane1"
                             android:layout_width="match_parent"
-                            android:layout_height="match_parent" />
+                            android:layout_height="match_parent"
+                            android:clipToPadding="false"
+                            android:layoutAnimation="@anim/ios27_layout_list" />
 
                         <LinearLayout
                             android:id="@+id/emptyPane1"
@@ -141,7 +149,7 @@
                     android:id="@+id/panesDivider"
                     android:layout_width="1dp"
                     android:layout_height="match_parent"
-                    android:alpha="0.45"
+                    android:alpha="0.35"
                     android:background="?attr/colorOutlineVariant" />
 
                 <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -157,7 +165,9 @@
                         <modder.hub.dexeditor.views.FastScrollerRecyclerView
                             android:id="@+id/listViewPane2"
                             android:layout_width="match_parent"
-                            android:layout_height="match_parent" />
+                            android:layout_height="match_parent"
+                            android:clipToPadding="false"
+                            android:layoutAnimation="@anim/ios27_layout_list" />
 
                         <LinearLayout
                             android:id="@+id/emptyPane2"
@@ -242,9 +252,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_alignParentBottom="true"
-                android:layout_marginStart="12dp"
-                android:layout_marginEnd="12dp"
-                android:layout_marginBottom="10dp"
+                android:layout_marginStart="22dp"
+                android:layout_marginEnd="22dp"
+                android:layout_marginBottom="14dp"
                 android:background="@drawable/bg_liquid_glass_surface"
                 android:elevation="8dp"
                 android:orientation="vertical">
@@ -285,7 +295,8 @@
 
                     <ImageView
                         android:id="@+id/backButton"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                    android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:layout_width="0dp"
                         android:layout_height="44dp"
                         android:layout_weight="1"
@@ -298,7 +309,8 @@
 
                     <ImageView
                         android:id="@+id/forwardButton"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                    android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:layout_width="0dp"
                         android:layout_height="44dp"
                         android:layout_weight="1"
@@ -311,7 +323,8 @@
 
                     <ImageView
                         android:id="@+id/addButton"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                    android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:layout_width="0dp"
                         android:layout_height="44dp"
                         android:layout_weight="1"
@@ -324,7 +337,8 @@
 
                     <ImageView
                         android:id="@+id/syncPaneButton"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                    android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:layout_width="0dp"
                         android:layout_height="44dp"
                         android:layout_weight="1"
@@ -337,7 +351,8 @@
 
                     <ImageView
                         android:id="@+id/upButton"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                    android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:layout_width="0dp"
                         android:layout_height="44dp"
                         android:layout_weight="1"
@@ -357,7 +372,7 @@
             android:id="@+id/bookmarks_drawer"
             android:layout_width="match_parent"
             android:layout_height="300dp"
-            android:background="?attr/colorSurface"
+            android:background="@drawable/bg_liquid_glass_sheet"
             android:orientation="vertical"
             app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior"
             app:behavior_hideable="true"
@@ -535,7 +550,7 @@
             android:layout_marginBottom="4dp"
             android:visibility="gone"
             app:cardBackgroundColor="?attr/colorSurfaceContainer"
-            app:cardCornerRadius="12dp"
+            app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
 
@@ -596,7 +611,7 @@
             android:layout_marginEnd="8dp"
             android:layout_marginBottom="4dp"
             app:cardBackgroundColor="?attr/colorSurfaceContainer"
-            app:cardCornerRadius="12dp"
+            app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
 
@@ -636,7 +651,8 @@
                     android:id="@+id/sidebarSettingsHideButton"
                     android:layout_width="24dp"
                     android:layout_height="24dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
+                    android:stateListAnimator="@animator/ios27_press_scale_strong"
                     android:contentDescription="@string/hide"
                     android:padding="2dp"
                     android:visibility="gone"

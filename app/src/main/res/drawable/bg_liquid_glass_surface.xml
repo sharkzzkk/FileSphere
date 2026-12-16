@@ -1,9 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:angle="270"
-        android:startColor="@color/liquid_glass_fill_top"
-        android:endColor="@color/liquid_glass_fill_bottom" />
-    <corners android:radius="22dp" />
-    <stroke android:width="1dp" android:color="@color/liquid_glass_stroke" />
-</shape>
+<!-- iOS 27 Liquid Glass capsule. Four layers: specular rim, translucent body,
+     top "lens" highlight and a faint bottom caustic. Concentric 28dp radius. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:startColor="@color/liquid_glass_rim_start"
+                android:centerColor="@color/liquid_glass_rim_center"
+                android:endColor="@color/liquid_glass_rim_end" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item
+        android:left="1dp"
+        android:top="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="@color/liquid_glass_fill_top"
+                android:endColor="@color/liquid_glass_fill_bottom" />
+            <corners android:radius="27dp" />
+        </shape>
+    </item>
+    <item
+        android:left="8dp"
+        android:top="2dp"
+        android:right="8dp"
+        android:height="20dp"
+        android:gravity="top">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="@color/ios27_glass_lens"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+    <item
+        android:left="22dp"
+        android:right="22dp"
+        android:bottom="2dp"
+        android:height="10dp"
+        android:gravity="bottom">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="90"
+                android:startColor="@color/liquid_glass_row_sheen"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+</layer-list>

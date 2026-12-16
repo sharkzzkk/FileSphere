@@ -37,7 +37,7 @@
                 android:id="@+id/pack_expand"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:contentDescription="@string/plugin_expand"
                 app:srcCompat="@drawable/arrow_drop_down_24px" />
 

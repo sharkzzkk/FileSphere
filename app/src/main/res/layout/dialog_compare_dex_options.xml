@@ -32,7 +32,7 @@
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:layout_gravity="center_horizontal"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/ios27_icon_press"
         android:contentDescription="@string/exchange_files"
         android:src="@drawable/baseline_swap_horiz_24"
         android:tint="?attr/colorPrimary" />

@@ -157,7 +157,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_gravity="end"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:src="@drawable/ic_arrow_down_mt"
             android:contentDescription="@string/minimize" />
 
@@ -166,7 +166,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_gravity="end"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:src="@drawable/lock_24px"
             android:contentDescription="@string/lock_controls" />
 
@@ -175,7 +175,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_gravity="end"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:src="@drawable/baseline_settings_24"
             android:contentDescription="@string/settings" />
 
@@ -234,7 +234,7 @@
                 android:id="@+id/btnRepeat"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/repeat_24px"
                 android:contentDescription="@string/repeat" />
 
@@ -242,7 +242,7 @@
                 android:id="@+id/btnPrevious"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/skip_previous_24px"
                 android:contentDescription="@string/previous" />
 
@@ -250,7 +250,7 @@
                 android:id="@+id/btnRewind"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/fast_rewind_24px"
                 android:contentDescription="@string/rewind" />
 
@@ -258,7 +258,7 @@
                 android:id="@+id/btnPlayPause"
                 android:layout_width="64dp"
                 android:layout_height="64dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/ic_start"
                 android:contentDescription="@string/play_pause" />
 
@@ -266,7 +266,7 @@
                 android:id="@+id/btnFastForward"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/fast_forward_24px"
                 android:contentDescription="@string/fast_forward" />
 
@@ -274,7 +274,7 @@
                 android:id="@+id/btnNext"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/skip_next_24px"
                 android:contentDescription="@string/next" />
 
@@ -282,7 +282,7 @@
                 android:id="@+id/btnShuffle"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/shuffle_24px"
                 android:contentDescription="@string/shuffle" />
 
@@ -332,7 +332,7 @@
                 android:id="@+id/btnMute"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/volume_off_24px"
                 android:contentDescription="@string/mute" />
 
@@ -350,7 +350,7 @@
                 android:id="@+id/btnQueue"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/queue_music_24px"
                 android:contentDescription="@string/queue" />
 
@@ -358,7 +358,7 @@
                 android:id="@+id/btnAspect"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/aspect_ratio_24px"
                 android:contentDescription="@string/aspect_ratio" />
 
@@ -416,7 +416,7 @@
                 android:id="@+id/btnClearAB"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:src="@drawable/close_24px"
                 android:contentDescription="@string/clear_ab_repeat" />
 
@@ -437,7 +437,7 @@
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:layout_gravity="center"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/ios27_icon_press"
         android:src="@drawable/lock_open_24px"
         android:contentDescription="@string/unlock"
         android:visibility="gone" />

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS 27 context menu: 26dp radius. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:startColor="@color/liquid_glass_rim_start"
+                android:centerColor="@color/liquid_glass_rim_center"
+                android:endColor="@color/liquid_glass_rim_end" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+    <item
+        android:left="1dp"
+        android:top="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/liquid_glass_popup_fill" />
+            <corners android:radius="25dp" />
+        </shape>
+    </item>
+</layer-list>

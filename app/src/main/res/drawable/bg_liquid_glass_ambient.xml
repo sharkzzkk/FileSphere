@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item><color android:color="@color/ios27_bg"/></item>
+  <item><shape><gradient android:type="radial" android:centerX="0.5" android:centerY="0" android:gradientRadius="90%p" android:startColor="@color/liquid_ambient_blue" android:endColor="#000A84FF"/></shape></item>
+</layer-list>

@@ -49,7 +49,7 @@
         android:id="@+id/btnRemove"
         android:layout_width="36dp"
         android:layout_height="36dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/ios27_icon_press"
         android:src="@drawable/close_24px"
         android:contentDescription="@string/remove" />
 

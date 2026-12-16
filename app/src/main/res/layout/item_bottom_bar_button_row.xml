@@ -50,7 +50,7 @@
         android:id="@+id/bottomBarButtonUp"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/ios27_icon_press"
         android:contentDescription="@string/move_up"
         android:src="@drawable/arrow_drop_up_24px"
         app:tint="?attr/colorOnSurfaceVariant" />
@@ -59,7 +59,7 @@
         android:id="@+id/bottomBarButtonDown"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/ios27_icon_press"
         android:contentDescription="@string/move_down"
         android:src="@drawable/arrow_drop_down_24px"
         app:tint="?attr/colorOnSurfaceVariant" />
@@ -68,7 +68,7 @@
         android:id="@+id/bottomBarButtonRemove"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/ios27_icon_press"
         android:contentDescription="@string/remove"
         android:src="@drawable/baseline_delete_24"
         app:tint="?attr/colorOnSurfaceVariant" />

@@ -988,6 +988,7 @@ public class UnifiedEditorFragment extends Fragment implements SmaliMethodFieldL
         if (editor == null) return;
         // Per-editor scheme only: pack colors are applied to the instance
         // owned by this editor; shared/cached schemes are never mutated.
+        Ios27EditorChrome.apply(requireContext(), editor);
         ThemePackEditorColors.applyToScheme(requireContext(), editor.getColorScheme());
     }
 

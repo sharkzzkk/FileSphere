@@ -2,9 +2,78 @@
 
 <resources>
     <color name="md_theme_primary">#AAC7FF</color>
-    <color name="liquid_glass_fill_top">#F7FFFFFF</color>
-    <color name="liquid_glass_fill_bottom">#EAF1FAFF</color>
+
+    <!-- ===== iOS 27 system palette (light) ===== -->
+    <color name="ios27_blue">#007AFF</color>
+    <color name="ios27_green">#34C759</color>
+    <color name="ios27_orange">#FF9500</color>
+    <color name="ios27_red">#FF3B30</color>
+    <color name="ios27_yellow">#FFCC00</color>
+    <color name="ios27_indigo">#5856D6</color>
+    <color name="ios27_purple">#AF52DE</color>
+    <color name="ios27_teal">#30B0C7</color>
+    <color name="ios27_pink">#FF2D55</color>
+
+    <!-- Backgrounds / labels / separators / fills (UIKit semantic colors) -->
+    <color name="ios27_bg">#F2F2F7</color>
+    <color name="ios27_bg_elevated">#FFFFFF</color>
+    <color name="ios27_bg_grouped_secondary">#FFFFFF</color>
+    <color name="ios27_label">#FF000000</color>
+    <color name="ios27_label_secondary">#B83C3C43</color>
+    <color name="ios27_label_tertiary">#4D3C3C43</color>
+    <color name="ios27_separator">#3D3C3C43</color>
+    <color name="ios27_fill">#33787880</color>
+    <color name="ios27_fill_secondary">#29787880</color>
+    <color name="ios27_fill_tertiary">#1F767680</color>
+    <color name="ios27_scrim">#33000000</color>
+
+    <!-- Glass layers (iOS 27 "layered" material: body + lens + specular rim) -->
+    <color name="ios27_glass_lens">#66FFFFFF</color>
+    <color name="ios27_glass_shadow">#1A1B2A4D</color>
+    <color name="ios27_glass_edge_light">#F2FFFFFF</color>
+    <color name="ios27_glass_edge_mid">#14FFFFFF</color>
+    <color name="ios27_glass_edge_dark">#59FFFFFF</color>
+    <color name="ios27_key_fill">#FFFFFFFF</color>
+    <color name="ios27_key_fill_pressed">#FFD1D5DB</color>
+    <color name="ios27_key_shadow">#33000000</color>
+
+    <!-- Editor chrome -->
+    <color name="ios27_editor_bg">#FFFFFFFF</color>
+    <color name="ios27_editor_gutter">#FFF7F7FA</color>
+
+    <!-- ===== Liquid Glass tokens (names kept: every existing layout picks them up) ===== -->
+    <color name="liquid_glass_fill_top">#C9FFFFFF</color>
+    <color name="liquid_glass_fill_bottom">#A6F5F7FF</color>
     <color name="liquid_glass_stroke">#99FFFFFF</color>
-    <color name="liquid_glass_row_fill">#72FFFFFF</color>
-    <color name="liquid_glass_row_stroke">#28FFFFFF</color>
+    <color name="liquid_glass_rim_start">#F2FFFFFF</color>
+    <color name="liquid_glass_rim_center">#14FFFFFF</color>
+    <color name="liquid_glass_rim_end">#66FFFFFF</color>
+    <color name="liquid_glass_sheen">#99FFFFFF</color>
+    <color name="liquid_glass_hairline">#1F000000</color>
+
+    <!-- List rows -->
+    <color name="liquid_glass_row_fill">#F7FFFFFF</color>
+    <color name="liquid_glass_row_stroke">#12000000</color>
+    <color name="liquid_glass_row_sheen">#59FFFFFF</color>
+
+    <!-- Drawers, sheets, popups, dialogs: more opaque so text stays legible without a backdrop blur -->
+    <color name="liquid_glass_panel_top">#F7FFFFFF</color>
+    <color name="liquid_glass_panel_bottom">#F2F4F5FB</color>
+    <color name="liquid_glass_dialog_fill">#F0FFFFFF</color>
+    <color name="liquid_glass_popup_fill">#F7FFFFFF</color>
+    <color name="liquid_glass_card_fill">#F2FFFFFF</color>
+
+    <!-- Ambient aurora behind the glass (iOS 27 picks up wallpaper colour through layers) -->
+    <color name="liquid_ambient_blue">#400A84FF</color>
+    <color name="liquid_ambient_purple">#33BF5AF2</color>
+    <color name="liquid_ambient_cyan">#3364D2FF</color>
+    <color name="ios27_ambient_pink">#26FF6482</color>
+
+    <!-- Opaque surface ladder (Material roles mapped to iOS grouped backgrounds) -->
+    <color name="ios27_surface_container">#FFFFFF</color>
+    <color name="ios27_surface_container_high">#E9E9EE</color>
+    <color name="ios27_surface_container_highest">#DCDCE1</color>
+    <color name="ios27_primary_container">#D6E8FF</color>
+    <color name="ios27_on_primary_container">#003A7A</color>
+    <color name="ios27_segment_thumb_fill">#FFFFFFFF</color>
 </resources>

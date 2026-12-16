@@ -2,9 +2,23 @@
 <resources>
     <dimen name="popupWindowIconSize">28dp</dimen>
     <dimen name="popupWindowCopyIconSize">16dp</dimen>
-    <dimen name="mp_corner_radius">16dp</dimen>
-    <dimen name="mp_corner_radius_large">24dp</dimen>
+    <dimen name="mp_corner_radius">22dp</dimen>
+    <dimen name="mp_corner_radius_large">32dp</dimen>
+    <dimen name="mp_corner_radius_capsule">32dp</dimen>
     <dimen name="mp_content_padding">16dp</dimen>
     <dimen name="mp_toolbar_height">56dp</dimen>
     <dimen name="mp_elevation">4dp</dimen>
+
+    <!-- iOS 27 concentric corner system -->
+    <dimen name="ios27_radius_xs">10dp</dimen>
+    <dimen name="ios27_radius_s">14dp</dimen>
+    <dimen name="ios27_radius_m">22dp</dimen>
+    <dimen name="ios27_radius_l">28dp</dimen>
+    <dimen name="ios27_radius_xl">36dp</dimen>
+    <dimen name="ios27_bar_margin">14dp</dimen>
+    <dimen name="ios27_bar_height">56dp</dimen>
+    <dimen name="ios27_large_title">34sp</dimen>
+    <dimen name="ios27_title">17sp</dimen>
+    <dimen name="ios27_body">16sp</dimen>
+    <dimen name="ios27_caption">12sp</dimen>
 </resources>

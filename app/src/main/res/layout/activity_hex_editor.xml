@@ -101,7 +101,7 @@
             android:id="@+id/btnToggleKeypad"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:contentDescription="@string/toggle_hex_keypad"
             android:src="@drawable/hex_keyboard_24px"
             app:tint="?attr/colorOnSurfaceVariant" />

@@ -42,7 +42,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:layout_marginStart="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:contentDescription="@string/hist"
                 android:padding="12dp"
                 android:src="@drawable/arrow_drop_down_24px"

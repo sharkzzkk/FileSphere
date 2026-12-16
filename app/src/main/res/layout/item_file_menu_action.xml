@@ -7,11 +7,13 @@
     android:layout_marginTop="4dp"
     android:layout_marginEnd="12dp"
     android:layout_marginBottom="4dp"
-    android:foreground="?attr/selectableItemBackground"
-    app:cardBackgroundColor="?attr/colorSurfaceContainer"
-    app:cardCornerRadius="12dp"
+    android:foreground="@drawable/ios27_icon_press"
+    android:stateListAnimator="@animator/ios27_press_scale"
+    app:cardBackgroundColor="@color/liquid_glass_row_fill"
+    app:cardCornerRadius="20dp"
     app:cardElevation="0dp"
-    app:strokeWidth="0dp">
+    app:strokeColor="@color/liquid_glass_row_stroke"
+    app:strokeWidth="0.5dp">
 
     <TextView
         android:id="@+id/menuItemLabel"
@@ -24,6 +26,7 @@
         android:paddingBottom="8dp"
         android:gravity="center_vertical"
         android:textColor="?attr/colorOnSurface"
-        android:textSize="16sp" />
+        android:textSize="17sp"
+        android:letterSpacing="-0.005" />
 
 </com.google.android.material.card.MaterialCardView>

@@ -33,7 +33,7 @@
                         android:enabled="false"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
                         android:src="@drawable/undo_24px"
                         android:contentDescription="@string/undo"/>
 
@@ -42,7 +42,7 @@
                         android:enabled="false"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
                         android:src="@drawable/undo_24px"
                         android:scaleX="-1"
                         android:contentDescription="@string/redo"/>
@@ -51,7 +51,7 @@
                         android:id="@+id/btn_save"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
                         android:src="@drawable/save_24px"
                         android:contentDescription="@string/save"/>
 
@@ -59,7 +59,7 @@
                         android:id="@+id/btn_edit"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
                         android:src="@drawable/editor_text_select_start"
                         android:contentDescription="@string/edit"/>
 
@@ -67,7 +67,7 @@
                         android:id="@+id/btn_file"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
                         android:src="@drawable/baseline_more_vert_24"
                         android:contentDescription="@string/file_options"/>
 

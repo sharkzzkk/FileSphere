@@ -1,8 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="liquid_glass_fill_top">#D92A303B</color>
-    <color name="liquid_glass_fill_bottom">#E61B202A</color>
-    <color name="liquid_glass_stroke">#40FFFFFF</color>
-    <color name="liquid_glass_row_fill">#553A4352</color>
-    <color name="liquid_glass_row_stroke">#22FFFFFF</color>
+    <!-- ===== iOS 27 system palette (dark) ===== -->
+    <color name="ios27_blue">#0A84FF</color>
+    <color name="ios27_green">#30D158</color>
+    <color name="ios27_orange">#FF9F0A</color>
+    <color name="ios27_red">#FF453A</color>
+    <color name="ios27_yellow">#FFD60A</color>
+    <color name="ios27_indigo">#5E5CE6</color>
+    <color name="ios27_purple">#BF5AF2</color>
+    <color name="ios27_teal">#40C8E0</color>
+    <color name="ios27_pink">#FF375F</color>
+
+    <color name="ios27_bg">#000000</color>
+    <color name="ios27_bg_elevated">#1C1C1E</color>
+    <color name="ios27_bg_grouped_secondary">#1C1C1E</color>
+    <color name="ios27_label">#FFFFFFFF</color>
+    <color name="ios27_label_secondary">#B3EBEBF5</color>
+    <color name="ios27_label_tertiary">#4DEBEBF5</color>
+    <color name="ios27_separator">#A6545458</color>
+    <color name="ios27_fill">#5C787880</color>
+    <color name="ios27_fill_secondary">#52787880</color>
+    <color name="ios27_fill_tertiary">#3D767680</color>
+    <color name="ios27_scrim">#66000000</color>
+
+    <color name="ios27_glass_lens">#1FFFFFFF</color>
+    <color name="ios27_glass_shadow">#66000000</color>
+    <color name="ios27_glass_edge_light">#66FFFFFF</color>
+    <color name="ios27_glass_edge_mid">#0DFFFFFF</color>
+    <color name="ios27_glass_edge_dark">#29FFFFFF</color>
+    <color name="ios27_key_fill">#FF3A3A3C</color>
+    <color name="ios27_key_fill_pressed">#FF636366</color>
+    <color name="ios27_key_shadow">#66000000</color>
+
+    <color name="ios27_editor_bg">#FF0B0B0F</color>
+    <color name="ios27_editor_gutter">#FF111116</color>
+
+    <color name="liquid_glass_fill_top">#CC2C2C31</color>
+    <color name="liquid_glass_fill_bottom">#D91A1A1F</color>
+    <color name="liquid_glass_stroke">#33FFFFFF</color>
+    <color name="liquid_glass_rim_start">#66FFFFFF</color>
+    <color name="liquid_glass_rim_center">#08FFFFFF</color>
+    <color name="liquid_glass_rim_end">#33FFFFFF</color>
+    <color name="liquid_glass_sheen">#26FFFFFF</color>
+    <color name="liquid_glass_hairline">#2EFFFFFF</color>
+
+    <color name="liquid_glass_row_fill">#F21C1C1E</color>
+    <color name="liquid_glass_row_stroke">#24FFFFFF</color>
+    <color name="liquid_glass_row_sheen">#14FFFFFF</color>
+
+    <color name="liquid_glass_panel_top">#F2262629</color>
+    <color name="liquid_glass_panel_bottom">#F2161619</color>
+    <color name="liquid_glass_dialog_fill">#EB242427</color>
+    <color name="liquid_glass_popup_fill">#F2262629</color>
+    <color name="liquid_glass_card_fill">#F21C1C1E</color>
+
+    <color name="liquid_ambient_blue">#470A84FF</color>
+    <color name="liquid_ambient_purple">#3DBF5AF2</color>
+    <color name="liquid_ambient_cyan">#2640C8E0</color>
+    <color name="ios27_ambient_pink">#26FF375F</color>
+
+    <color name="ios27_surface_container">#1C1C1E</color>
+    <color name="ios27_surface_container_high">#2C2C2E</color>
+    <color name="ios27_surface_container_highest">#3A3A3C</color>
+    <color name="ios27_primary_container">#0A3A75</color>
+    <color name="ios27_on_primary_container">#D6E8FF</color>
+    <color name="ios27_segment_thumb_fill">#FF636366</color>
 </resources>

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Launch theme of MainActivity. Same parent as before, so nothing visual changes
-         except the Android 12+ splash icon (see values-v31/splash.xml). -->
-    <style name="Theme.MPManager.Splash" parent="Theme.Material3.DayNight.NoActionBar" />
+    <!-- Launch theme of MainActivity. Before Android 12 the window background is the
+         iOS 27 aurora, so the hand-off to the app is seamless. -->
+    <style name="Theme.MPManager.Splash" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@drawable/filesphere_splash_window</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+    </style>
 </resources>

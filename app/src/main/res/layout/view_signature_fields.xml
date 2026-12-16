@@ -16,7 +16,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            app:cardCornerRadius="12dp"
+            app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
             app:strokeWidth="1dp"
             app:strokeColor="?attr/colorOutline"
@@ -42,7 +42,7 @@
                     android:gravity="center"
                     android:clickable="true"
                     android:focusable="true"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp">
 
@@ -72,7 +72,7 @@
                     android:gravity="center"
                     android:clickable="true"
                     android:focusable="true"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp">
 
@@ -102,7 +102,7 @@
                     android:gravity="center"
                     android:clickable="true"
                     android:focusable="true"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp">
 
@@ -132,7 +132,7 @@
                     android:gravity="center"
                     android:clickable="true"
                     android:focusable="true"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp">
 
@@ -223,7 +223,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="20dp"
         app:cardElevation="0dp"
         app:strokeWidth="1dp"
         app:strokeColor="?attr/colorOutline"

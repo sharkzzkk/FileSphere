@@ -6,11 +6,13 @@
     android:layout_margin="6dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardCornerRadius="20dp"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    android:stateListAnimator="@animator/ios27_press_scale"
+    android:foreground="@drawable/ios27_icon_press"
+    app:cardCornerRadius="28dp"
+    app:cardBackgroundColor="@color/liquid_glass_card_fill"
     app:cardElevation="0dp"
-    app:strokeWidth="1dp"
-    app:strokeColor="?attr/colorOutlineVariant">
+    app:strokeWidth="0.5dp"
+    app:strokeColor="@color/liquid_glass_hairline">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -22,8 +24,8 @@
 
         <ImageView
             android:id="@+id/tool_icon"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:importantForAccessibility="no" />
 
         <TextView

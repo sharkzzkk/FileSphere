@@ -30,7 +30,7 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:contentDescription="@string/translation_select_all"
             android:src="@drawable/baseline_select_all_24"
             app:tint="?attr/colorOnSurface" />
@@ -40,7 +40,7 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:contentDescription="@string/translation_invert"
             android:src="@drawable/baseline_swap_horiz_24"
             app:tint="?attr/colorOnSurface" />
@@ -50,7 +50,7 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:contentDescription="@string/translation_auto"
             android:src="@drawable/ic_translate_mt"
             app:tint="?attr/colorOnSurface" />
@@ -60,7 +60,7 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:contentDescription="@string/translation_jump"
             android:src="@drawable/ic_hash_mt"
             app:tint="?attr/colorOnSurface" />
@@ -70,7 +70,7 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:contentDescription="@string/translation_show_untranslated"
             android:src="@drawable/baseline_filter_list_24"
             app:tint="?attr/colorOnSurface" />

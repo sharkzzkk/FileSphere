@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shareInterpolator="false">
+    <scale
+        android:fromXScale="0.72"
+        android:toXScale="1"
+        android:fromYScale="0.72"
+        android:toYScale="1"
+        android:pivotX="90%"
+        android:pivotY="0%"
+        android:interpolator="@interpolator/ios27_spring"
+        android:duration="360" />
+    <alpha
+        android:fromAlpha="0"
+        android:toAlpha="1"
+        android:interpolator="@interpolator/ios27_ease"
+        android:duration="180" />
+</set>

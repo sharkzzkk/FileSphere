@@ -20,6 +20,32 @@
         <item name="alertDialogTheme">@style/ThemeOverlay.MPManager.AlertDialog</item>
         <item name="materialButtonStyle">@style/Widget.MPManager.Button</item>
         <item name="materialButtonOutlinedStyle">@style/Widget.MPManager.Button.Outlined</item>
+        <item name="floatingActionButtonStyle">@style/Widget.MPManager.FloatingActionButton</item>
+        <item name="popupMenuBackground">@drawable/bg_liquid_glass_popup</item>
+        <item name="android:windowAnimationStyle">@style/Ios27.Animation.Activity</item>
+        <item name="colorPrimary">@color/ios27_blue</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/ios27_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ios27_on_primary_container</item>
+        <item name="colorError">@color/ios27_red</item>
+        <item name="colorOnSurface">@color/ios27_label</item>
+        <item name="colorOnSurfaceVariant">@color/ios27_label_secondary</item>
+        <item name="colorOutline">@color/ios27_label_tertiary</item>
+        <item name="colorOutlineVariant">@color/ios27_separator</item>
+        <item name="colorSecondaryContainer">@color/ios27_fill</item>
+        <item name="colorOnSecondaryContainer">@color/ios27_label</item>
+        <item name="textInputStyle">@style/Widget.Ios27.TextInputLayout</item>
+        <item name="tabStyle">@style/Widget.Ios27.TabLayout</item>
+        <item name="chipStyle">@style/Widget.Ios27.Chip</item>
+        <item name="materialSwitchStyle">@style/Widget.Ios27.Switch</item>
+        <item name="popupMenuStyle">@style/Widget.Ios27.PopupMenu</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Ios27.BottomSheetDialog</item>
+        <item name="toolbarStyle">@style/Widget.Ios27.Toolbar</item>
+        <item name="materialCardViewStyle">@style/Widget.MPManager.Card</item>
+        <item name="colorSurfaceContainer">@color/ios27_surface_container</item>
+        <item name="colorSurfaceContainerLow">@color/ios27_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ios27_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ios27_surface_container_highest</item>
     </style>
     <style name="Theme.MyApp.Dark" parent="Theme.Material3.DynamicColors.Dark.NoActionBar">
         <item name="android:statusBarColor">?attr/colorSurface</item>
@@ -35,6 +61,35 @@
         <item name="alertDialogTheme">@style/ThemeOverlay.MPManager.AlertDialog</item>
         <item name="materialButtonStyle">@style/Widget.MPManager.Button</item>
         <item name="materialButtonOutlinedStyle">@style/Widget.MPManager.Button.Outlined</item>
+        <item name="floatingActionButtonStyle">@style/Widget.MPManager.FloatingActionButton</item>
+        <item name="popupMenuBackground">@drawable/bg_liquid_glass_popup</item>
+        <item name="android:windowAnimationStyle">@style/Ios27.Animation.Activity</item>
+        <item name="colorPrimary">@color/ios27_blue</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/ios27_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ios27_on_primary_container</item>
+        <item name="colorError">@color/ios27_red</item>
+        <item name="colorOnSurface">@color/ios27_label</item>
+        <item name="colorOnSurfaceVariant">@color/ios27_label_secondary</item>
+        <item name="colorOutline">@color/ios27_label_tertiary</item>
+        <item name="colorOutlineVariant">@color/ios27_separator</item>
+        <item name="colorSecondaryContainer">@color/ios27_fill</item>
+        <item name="colorOnSecondaryContainer">@color/ios27_label</item>
+        <item name="textInputStyle">@style/Widget.Ios27.TextInputLayout</item>
+        <item name="tabStyle">@style/Widget.Ios27.TabLayout</item>
+        <item name="chipStyle">@style/Widget.Ios27.Chip</item>
+        <item name="materialSwitchStyle">@style/Widget.Ios27.Switch</item>
+        <item name="popupMenuStyle">@style/Widget.Ios27.PopupMenu</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Ios27.BottomSheetDialog</item>
+        <item name="toolbarStyle">@style/Widget.Ios27.Toolbar</item>
+        <item name="materialCardViewStyle">@style/Widget.MPManager.Card</item>
+        <item name="colorSurface">@color/ios27_bg</item>
+        <item name="colorSurfaceVariant">@color/ios27_surface_container_high</item>
+        <item name="colorSurfaceContainer">@color/ios27_surface_container</item>
+        <item name="colorSurfaceContainerLow">@color/ios27_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ios27_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ios27_surface_container_highest</item>
+        <item name="android:windowBackground">@drawable/bg_liquid_glass_ambient</item>
     </style>
 
     <!-- Base (API < 27): windowLightNavigationBar is ignored there, so a
@@ -55,6 +110,35 @@
         <item name="alertDialogTheme">@style/ThemeOverlay.MPManager.AlertDialog</item>
         <item name="materialButtonStyle">@style/Widget.MPManager.Button</item>
         <item name="materialButtonOutlinedStyle">@style/Widget.MPManager.Button.Outlined</item>
+        <item name="floatingActionButtonStyle">@style/Widget.MPManager.FloatingActionButton</item>
+        <item name="popupMenuBackground">@drawable/bg_liquid_glass_popup</item>
+        <item name="android:windowAnimationStyle">@style/Ios27.Animation.Activity</item>
+        <item name="colorPrimary">@color/ios27_blue</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/ios27_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ios27_on_primary_container</item>
+        <item name="colorError">@color/ios27_red</item>
+        <item name="colorOnSurface">@color/ios27_label</item>
+        <item name="colorOnSurfaceVariant">@color/ios27_label_secondary</item>
+        <item name="colorOutline">@color/ios27_label_tertiary</item>
+        <item name="colorOutlineVariant">@color/ios27_separator</item>
+        <item name="colorSecondaryContainer">@color/ios27_fill</item>
+        <item name="colorOnSecondaryContainer">@color/ios27_label</item>
+        <item name="textInputStyle">@style/Widget.Ios27.TextInputLayout</item>
+        <item name="tabStyle">@style/Widget.Ios27.TabLayout</item>
+        <item name="chipStyle">@style/Widget.Ios27.Chip</item>
+        <item name="materialSwitchStyle">@style/Widget.Ios27.Switch</item>
+        <item name="popupMenuStyle">@style/Widget.Ios27.PopupMenu</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Ios27.BottomSheetDialog</item>
+        <item name="toolbarStyle">@style/Widget.Ios27.Toolbar</item>
+        <item name="materialCardViewStyle">@style/Widget.MPManager.Card</item>
+        <item name="colorSurface">@color/ios27_bg</item>
+        <item name="colorSurfaceVariant">@color/ios27_surface_container_high</item>
+        <item name="colorSurfaceContainer">@color/ios27_surface_container</item>
+        <item name="colorSurfaceContainerLow">@color/ios27_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ios27_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ios27_surface_container_highest</item>
+        <item name="android:windowBackground">@drawable/bg_liquid_glass_ambient</item>
     </style>
     <style name="Theme.MyApp.Light" parent="Theme.Material3.DynamicColors.Light.NoActionBar">
         <item name="android:statusBarColor">?attr/colorSurface</item>
@@ -70,6 +154,35 @@
         <item name="alertDialogTheme">@style/ThemeOverlay.MPManager.AlertDialog</item>
         <item name="materialButtonStyle">@style/Widget.MPManager.Button</item>
         <item name="materialButtonOutlinedStyle">@style/Widget.MPManager.Button.Outlined</item>
+        <item name="floatingActionButtonStyle">@style/Widget.MPManager.FloatingActionButton</item>
+        <item name="popupMenuBackground">@drawable/bg_liquid_glass_popup</item>
+        <item name="android:windowAnimationStyle">@style/Ios27.Animation.Activity</item>
+        <item name="colorPrimary">@color/ios27_blue</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/ios27_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ios27_on_primary_container</item>
+        <item name="colorError">@color/ios27_red</item>
+        <item name="colorOnSurface">@color/ios27_label</item>
+        <item name="colorOnSurfaceVariant">@color/ios27_label_secondary</item>
+        <item name="colorOutline">@color/ios27_label_tertiary</item>
+        <item name="colorOutlineVariant">@color/ios27_separator</item>
+        <item name="colorSecondaryContainer">@color/ios27_fill</item>
+        <item name="colorOnSecondaryContainer">@color/ios27_label</item>
+        <item name="textInputStyle">@style/Widget.Ios27.TextInputLayout</item>
+        <item name="tabStyle">@style/Widget.Ios27.TabLayout</item>
+        <item name="chipStyle">@style/Widget.Ios27.Chip</item>
+        <item name="materialSwitchStyle">@style/Widget.Ios27.Switch</item>
+        <item name="popupMenuStyle">@style/Widget.Ios27.PopupMenu</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Ios27.BottomSheetDialog</item>
+        <item name="toolbarStyle">@style/Widget.Ios27.Toolbar</item>
+        <item name="materialCardViewStyle">@style/Widget.MPManager.Card</item>
+        <item name="colorSurface">@color/ios27_bg</item>
+        <item name="colorSurfaceVariant">@color/ios27_surface_container_high</item>
+        <item name="colorSurfaceContainer">@color/ios27_surface_container</item>
+        <item name="colorSurfaceContainerLow">@color/ios27_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ios27_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ios27_surface_container_highest</item>
+        <item name="android:windowBackground">@drawable/bg_liquid_glass_ambient</item>
     </style>
     <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.Material3">
         <item name="android:textColor">?attr/colorOnSurface</item>
@@ -103,6 +216,11 @@
     </style>
 
     <style name="AppCompat.Dialog" parent="@style/ThemeOverlay.Material3.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_liquid_glass_dialog</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="android:windowAnimationStyle">@style/Ios27.Animation.Dialog</item>
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">40dp</item>
         <item name="android:windowTitleStyle">@style/RtlOverlay.DialogWindowTitle.AppCompat</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.MPManager.Dialog.PositiveButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.MPManager.Dialog.SecondaryButton</item>
@@ -111,6 +229,14 @@
     </style>
 
     <style name="ThemeOverlay.MPManager.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/liquid_glass_dialog_fill</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.Ios27.Title</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/MaterialAlertDialog.Ios27.Body</item>
+        <item name="android:dialogCornerRadius">38dp</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="android:windowAnimationStyle">@style/Ios27.Animation.Dialog</item>
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">40dp</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.MPManager.Dialog.PositiveButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.MPManager.Dialog.SecondaryButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.MPManager.Dialog.SecondaryButton</item>
@@ -118,6 +244,11 @@
     </style>
 
     <style name="ThemeOverlay.MPManager.AlertDialog" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_liquid_glass_dialog</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="android:windowAnimationStyle">@style/Ios27.Animation.Dialog</item>
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">40dp</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.MPManager.Dialog.PositiveButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.MPManager.Dialog.SecondaryButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.MPManager.Dialog.SecondaryButton</item>
@@ -258,100 +389,337 @@
     </style>
     <style name="ShapeAppearance.MPManager.Small" parent="ShapeAppearance.Material3.SmallComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">12dp</item>
+        <item name="cornerSize">14dp</item>
     </style>
     <style name="ShapeAppearance.MPManager.Medium" parent="ShapeAppearance.Material3.MediumComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">16dp</item>
+        <item name="cornerSize">22dp</item>
     </style>
     <style name="ShapeAppearance.MPManager.Large" parent="ShapeAppearance.Material3.LargeComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
+        <item name="cornerSize">28dp</item>
     </style>
-    <style name="Widget.MPManager.Card" parent="Widget.Material3.CardView.Elevated">
-        <item name="cardCornerRadius">16dp</item>
-        <item name="cardElevation">2dp</item>
+    <!-- Liquid Glass: fully rounded (capsule / circle) -->
+    <style name="ShapeAppearance.MPManager.Full" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+    <style name="Widget.MPManager.Card" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardBackgroundColor">@color/liquid_glass_card_fill</item>
+        <item name="strokeColor">@color/liquid_glass_hairline</item>
+        <item name="strokeWidth">0.5dp</item>
+        <item name="rippleColor">@color/ios27_fill</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale</item>
         <item name="cardUseCompatPadding">true</item>
     </style>
+
+    <!-- Liquid Glass FAB: round, soft shadow -->
+    <style name="Widget.MPManager.FloatingActionButton" parent="Widget.Material3.FloatingActionButton.Primary">
+        <item name="shapeAppearance">@style/ShapeAppearance.MPManager.Full</item>
+        <item name="elevation">6dp</item>
+        <item name="borderWidth">0dp</item>
+        <item name="pressedTranslationZ">2dp</item>
+        <item name="backgroundTint">?attr/colorPrimary</item>
+        <item name="tint">?attr/colorOnPrimary</item>
+        <item name="rippleColor">#33FFFFFF</item>
+        <item name="maxImageSize">26dp</item>
+    </style>
     <style name="Widget.MPManager.Button" parent="Widget.Material3.Button">
-        <item name="cornerRadius">18dp</item>
-        <item name="android:minHeight">44dp</item>
+        <item name="cornerRadius">26dp</item>
+        <item name="android:minHeight">52dp</item>
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:maxLines">2</item>
         <item name="android:ellipsize">end</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale</item>
+        <item name="elevation">0dp</item>
+        <item name="rippleColor">#33FFFFFF</item>
     </style>
 
     <style name="Widget.MPManager.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
-        <item name="cornerRadius">18dp</item>
-        <item name="android:minHeight">42dp</item>
+        <item name="cornerRadius">24dp</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:maxLines">2</item>
         <item name="android:ellipsize">end</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale</item>
+        <item name="elevation">0dp</item>
+        <item name="backgroundTint">@color/ios27_tinted_bg</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="rippleColor">@color/ios27_fill</item>
     </style>
 
     <style name="Widget.MPManager.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="cornerRadius">18dp</item>
-        <item name="android:minHeight">42dp</item>
+        <item name="cornerRadius">24dp</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:maxLines">2</item>
         <item name="android:ellipsize">end</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale</item>
+        <item name="strokeColor">@color/liquid_glass_hairline</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="rippleColor">@color/ios27_fill</item>
     </style>
 
     <style name="Widget.MPManager.Button.Text" parent="Widget.Material3.Button.TextButton">
-        <item name="cornerRadius">18dp</item>
-        <item name="android:minHeight">40dp</item>
+        <item name="cornerRadius">22dp</item>
+        <item name="android:minHeight">44dp</item>
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
-        <item name="android:paddingStart">14dp</item>
-        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:maxLines">2</item>
         <item name="android:ellipsize">end</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale</item>
+        <item name="rippleColor">@color/ios27_fill</item>
     </style>
 
     <style name="Widget.MPManager.IconButton" parent="">
-        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
-        <item name="android:minWidth">40dp</item>
-        <item name="android:minHeight">40dp</item>
-        <item name="android:padding">8dp</item>
+        <item name="android:background">@drawable/ios27_icon_press</item>
+        <item name="android:minWidth">44dp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:padding">10dp</item>
         <item name="android:scaleType">centerInside</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale_strong</item>
     </style>
 
-    <style name="Widget.MPManager.Dialog.PositiveButton" parent="Widget.Material3.Button.TonalButton">
-        <item name="cornerRadius">20dp</item>
-        <item name="android:minHeight">42dp</item>
-        <item name="android:minWidth">64dp</item>
+    <style name="Widget.MPManager.Dialog.PositiveButton" parent="Widget.Material3.Button">
+        <item name="cornerRadius">24dp</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:maxLines">2</item>
         <item name="android:ellipsize">end</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale</item>
+        <item name="elevation">0dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="rippleColor">#33FFFFFF</item>
     </style>
 
     <style name="Widget.MPManager.Dialog.SecondaryButton" parent="Widget.Material3.Button.TextButton.Dialog">
-        <item name="cornerRadius">20dp</item>
-        <item name="android:minHeight">42dp</item>
-        <item name="android:minWidth">56dp</item>
+        <item name="cornerRadius">24dp</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
-        <item name="android:paddingStart">14dp</item>
-        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:maxLines">2</item>
         <item name="android:ellipsize">end</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale</item>
+        <item name="android:minWidth">56dp</item>
+        <item name="rippleColor">@color/ios27_fill</item>
+    </style>
+
+    <!-- =====================================================================
+         iOS 27 additions
+         ===================================================================== -->
+
+    <!-- Motion: UIKit-style push/pop with parallax, spring dialogs, rising sheets -->
+    <style name="Ios27.Animation.Activity" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/ios27_push_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/ios27_push_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/ios27_pop_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/ios27_pop_exit</item>
+        <item name="android:taskOpenEnterAnimation">@anim/ios27_push_enter</item>
+        <item name="android:taskOpenExitAnimation">@anim/ios27_push_exit</item>
+        <item name="android:taskCloseEnterAnimation">@anim/ios27_pop_enter</item>
+        <item name="android:taskCloseExitAnimation">@anim/ios27_pop_exit</item>
+    </style>
+    <style name="Ios27.Animation.Dialog" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/ios27_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/ios27_dialog_exit</item>
+    </style>
+    <style name="Ios27.Animation.Sheet" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/ios27_sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/ios27_sheet_exit</item>
+    </style>
+    <style name="Ios27.Animation.Popup" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/ios27_popup_enter</item>
+        <item name="android:windowExitAnimation">@anim/ios27_popup_exit</item>
+    </style>
+
+    <!-- Typography (system font; SF Pro cannot be bundled) -->
+    <style name="TextAppearance.Ios27.LargeTitle" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textSize">34sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.011</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.Ios27.Title" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">-0.005</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.Ios27.Body" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">-0.003</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.Ios27.Footnote" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="TextAppearance.Ios27.Caption" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">11sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <!-- Alerts: centred title/body, like UIAlertController -->
+    <style name="MaterialAlertDialog.Ios27.Title" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textSize">19sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textAlignment">center</item>
+        <item name="android:gravity">center_horizontal</item>
+    </style>
+    <style name="MaterialAlertDialog.Ios27.Body" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAlignment">center</item>
+        <item name="android:gravity">center_horizontal</item>
+    </style>
+
+    <!-- Bottom sheets -->
+    <style name="ShapeAppearance.Ios27.Sheet" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">36dp</item>
+        <item name="cornerSizeTopRight">36dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+    <style name="Widget.Ios27.BottomSheet" parent="Widget.Material3.BottomSheet">
+        <item name="shapeAppearance">@style/ShapeAppearance.Ios27.Sheet</item>
+        <item name="shapeAppearanceOverlay">@null</item>
+        <item name="backgroundTint">@color/liquid_glass_panel_top</item>
+        <item name="behavior_draggable">true</item>
+    </style>
+    <style name="ThemeOverlay.Ios27.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Ios27.BottomSheet</item>
+        <item name="android:windowAnimationStyle">@style/Ios27.Animation.Sheet</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+    </style>
+
+    <!-- Context menus -->
+    <style name="Widget.Ios27.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_liquid_glass_popup</item>
+        <item name="android:popupAnimationStyle">@style/Ios27.Animation.Popup</item>
+        <item name="android:popupElevation">14dp</item>
+    </style>
+
+    <!-- Toolbar: transparent, centred 17sp title, accent-tinted icons -->
+    <style name="Widget.Ios27.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="titleCentered">true</item>
+        <item name="titleTextAppearance">@style/TextAppearance.Ios27.Title</item>
+        <item name="titleTextColor">?attr/colorOnSurface</item>
+        <item name="navigationIconTint">?attr/colorPrimary</item>
+    </style>
+
+    <!-- Text fields: filled, borderless, 16dp radius (iOS search / form field) -->
+    <style name="Widget.Ios27.TextInputLayout" parent="Widget.Material3.TextInputLayout.FilledBox">
+        <item name="boxBackgroundColor">@color/ios27_fill_secondary</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxStrokeColor">@android:color/transparent</item>
+        <item name="boxCornerRadiusTopStart">16dp</item>
+        <item name="boxCornerRadiusTopEnd">16dp</item>
+        <item name="boxCornerRadiusBottomStart">16dp</item>
+        <item name="boxCornerRadiusBottomEnd">16dp</item>
+        <item name="hintTextColor">?attr/colorPrimary</item>
+    </style>
+    <!-- Explicit variant for search bars -->
+    <style name="Widget.Ios27.SearchField" parent="Widget.Ios27.TextInputLayout">
+        <item name="boxCornerRadiusTopStart">22dp</item>
+        <item name="boxCornerRadiusTopEnd">22dp</item>
+        <item name="boxCornerRadiusBottomStart">22dp</item>
+        <item name="boxCornerRadiusBottomEnd">22dp</item>
+    </style>
+
+    <!-- Segmented control look for every TabLayout -->
+    <style name="Widget.Ios27.TabLayout" parent="Widget.Material3.TabLayout">
+        <item name="android:background">@drawable/ios27_segment_track</item>
+        <item name="tabIndicator">@drawable/ios27_tab_indicator</item>
+        <item name="tabIndicatorColor">@color/ios27_segment_thumb_fill</item>
+        <item name="tabIndicatorFullWidth">true</item>
+        <item name="tabIndicatorGravity">stretch</item>
+        <item name="tabIndicatorAnimationMode">elastic</item>
+        <item name="tabBackground">@null</item>
+        <item name="tabRippleColor">@android:color/transparent</item>
+        <item name="tabTextColor">@color/ios27_tab_text</item>
+        <item name="tabSelectedTextColor">?attr/colorOnSurface</item>
+        <item name="tabTextAppearance">@style/TabTextAppearance</item>
+    </style>
+
+    <!-- Chips: capsule, no outline, quiet fill -->
+    <style name="Widget.Ios27.Chip" parent="Widget.Material3.Chip.Assist">
+        <item name="chipBackgroundColor">@color/ios27_fill_secondary</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipMinHeight">34dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.MPManager.Full</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="rippleColor">@color/ios27_fill</item>
+    </style>
+
+    <!-- Toggle: iOS green track, big white thumb -->
+    <style name="Widget.Ios27.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="trackTint">@color/ios27_switch_track</item>
+        <item name="thumbTint">@android:color/white</item>
+        <item name="thumbIcon">@drawable/ios27_switch_icon_empty</item>
+        <item name="thumbIconTint">@android:color/transparent</item>
+        <item name="trackDecorationTint">@android:color/transparent</item>
+    </style>
+
+    <!-- Reusable "floating glass bar" helpers for layouts -->
+    <style name="Widget.Ios27.GlassIconButton" parent="">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:padding">11dp</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="android:background">@drawable/ios27_icon_press</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale_strong</item>
+        <item name="tint">?attr/colorPrimary</item>
+    </style>
+    <style name="Widget.Ios27.Row" parent="">
+        <item name="android:background">@drawable/bg_liquid_glass_row</item>
+        <item name="android:foreground">@drawable/ios27_icon_press</item>
+        <item name="android:stateListAnimator">@animator/ios27_press_scale</item>
     </style>
 </resources>

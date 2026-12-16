@@ -267,7 +267,7 @@ internal class SymbolPageAdapter(
             // Re-apply the live snapshot on every bind rather than only when the
             // RecyclerView is first created.
             grid.setBackgroundColor(
-                themeProvider()?.surface ?: HostThemeColors.surface(grid.context)
+                themeProvider()?.surface ?: android.graphics.Color.TRANSPARENT
             )
             val groupChanged = symbolsAdapter.groupIndex != groupIndex
             symbolsAdapter.groupIndex = groupIndex
@@ -319,7 +319,7 @@ internal class SymbolPageAdapter(
         }
         fun refreshItemExtensions() {
             grid.setBackgroundColor(
-                themeProvider()?.surface ?: HostThemeColors.surface(grid.context)
+                themeProvider()?.surface ?: android.graphics.Color.TRANSPARENT
             )
             symbolsAdapter.refreshItemExtensions()
         }
@@ -344,10 +344,15 @@ internal class SymbolPageAdapter(
             val label = TextView(parent.context).apply {
                 gravity = Gravity.CENTER
                 setTextColor(themeProvider()?.onSurface ?: HostThemeColors.onSurface(context))
-                val selectableBackground = TypedValue()
-                if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, selectableBackground, true) && selectableBackground.resourceId != 0) {
-                    setBackgroundResource(selectableBackground.resourceId)
-                }
+                // iOS 27 key cap (tinted rest state, accent wash when pressed) + squish animation.
+                background = IosKeyCap.create(
+                    context,
+                    themeProvider()?.onSurface ?: HostThemeColors.onSurface(context),
+                    themeProvider()?.primary ?: HostThemeColors.primary(context)
+                )
+                stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(
+                    context, R.animator.symbol_key_press
+                )
                 textSize = settings.symbolLabelTextSizeSp.toFloat()
                 isSingleLine = true
                 maxLines = 1
@@ -411,7 +416,7 @@ internal class SymbolPageAdapter(
             // Existing ViewHolders are rebound on theme changes. Update native
             // cell colors here so a theme swap is visible without recycling.
             holder.root.setBackgroundColor(
-                theme?.surface ?: HostThemeColors.surface(holder.root.context)
+                theme?.surface ?: android.graphics.Color.TRANSPARENT
             )
             holder.label.setTextColor(
                 theme?.onSurface ?: HostThemeColors.onSurface(holder.label.context)

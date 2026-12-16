@@ -46,7 +46,7 @@
                     android:id="@+id/btnNightMode"
                     android:layout_width="38dp"
                     android:layout_height="38dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
                     android:contentDescription="Dark Mode"
                     android:src="@drawable/ic_night_mode"
                     app:tint="?attr/colorOnSurface" />
@@ -55,7 +55,7 @@
                     android:id="@+id/btnShare"
                     android:layout_width="38dp"
                     android:layout_height="38dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
                     android:contentDescription="@string/share"
                     android:src="@drawable/baseline_share_24"
                     app:tint="?attr/colorOnSurface" />
@@ -64,7 +64,7 @@
                     android:id="@+id/btnFullscreen"
                     android:layout_width="38dp"
                     android:layout_height="38dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
                     android:contentDescription="Fullscreen"
                     android:src="@drawable/fullscreen_24px"
                     app:tint="?attr/colorOnSurface" />
@@ -73,7 +73,7 @@
                     android:id="@+id/btnOpenWith"
                     android:layout_width="38dp"
                     android:layout_height="38dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/ios27_icon_press"
                     android:contentDescription="@string/open_with"
                     android:src="@drawable/baseline_open_in_new_24"
                     app:tint="?attr/colorOnSurface" />
@@ -120,7 +120,7 @@
                 android:visibility="gone"
                 app:cardBackgroundColor="#E6212121"
                 app:cardCornerRadius="22dp"
-                app:cardElevation="6dp"
+                app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 
                 <TextView
@@ -146,7 +146,7 @@
                 android:layout_marginEnd="16dp"
                 android:layout_marginBottom="88dp"
                 android:visibility="gone"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="20dp"
                 app:cardElevation="10dp"
                 app:strokeWidth="1dp">
 
@@ -198,7 +198,7 @@
                 android:focusable="true"
                 app:cardBackgroundColor="#212121"
                 app:cardCornerRadius="28dp"
-                app:cardElevation="8dp"
+                app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 
                 <ImageView

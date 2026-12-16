@@ -22,7 +22,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:layout_gravity="end"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:contentDescription="@string/wp_eruda_dev_tools"
                 android:padding="12dp"
                 android:scaleType="centerInside"
@@ -53,7 +53,7 @@
                 android:id="@+id/pp_btn_explorer"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:contentDescription="@string/wp_pp_explorer"
                 android:src="@drawable/ic_web_layers_24"
                 app:tint="?attr/colorPrimary" />
@@ -84,7 +84,7 @@
                 android:id="@+id/pp_btn_inspect"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ios27_icon_press"
                 android:contentDescription="@string/wp_pp_inspect"
                 android:src="@drawable/baseline_info_24"
                 app:tint="?attr/colorOnSurfaceVariant" />
@@ -110,8 +110,8 @@
                 android:focusable="true"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="3dp"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorPrimary"
                 app:strokeWidth="1dp">
 

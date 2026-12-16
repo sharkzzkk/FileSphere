@@ -41,7 +41,7 @@
             android:id="@+id/apkMoreMenuEditButton"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ios27_icon_press"
             android:contentDescription="@string/edit"
             android:padding="6dp"
             android:src="@drawable/edit_24px"

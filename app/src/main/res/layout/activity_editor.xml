@@ -13,13 +13,26 @@
 
         <com.google.android.material.appbar.AppBarLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            android:elevation="0dp"
+            android:stateListAnimator="@null"
+            app:liftOnScroll="false">
 
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
-                app:navigationIcon="@drawable/baseline_menu_24">
+                android:layout_marginStart="12dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginEnd="12dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_liquid_glass_surface"
+                android:elevation="4dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="6dp"
+                app:navigationIcon="@drawable/baseline_menu_24"
+                app:navigationIconTint="?attr/colorPrimary">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -28,29 +41,35 @@
                     android:orientation="horizontal">
 
                     <ImageButton
+                app:tint="@color/ios27_icon_tint"
                         android:id="@+id/btn_undo"
                         android:enabled="false"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:src="@drawable/undo_24px"
                         android:contentDescription="@string/undo"/>
 
                     <ImageButton
+                app:tint="@color/ios27_icon_tint"
                         android:id="@+id/btn_redo"
                         android:enabled="false"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:src="@drawable/undo_24px"
                         android:scaleX="-1"
                         android:contentDescription="@string/redo"/>
 
                     <ImageButton
+                app:tint="@color/ios27_icon_tint"
                         android:id="@+id/btn_save"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:src="@drawable/save_24px"
                         android:contentDescription="@string/save"/>
 
@@ -58,25 +77,30 @@
                         android:id="@+id/btn_web_preview"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:src="@drawable/ic_eye_mt"
-                        app:tint="?attr/colorControlNormal"
+                        app:tint="@color/ios27_icon_tint"
                         android:visibility="gone"
                         android:contentDescription="@string/wp_action_open_preview"/>
 
                     <ImageButton
+                app:tint="@color/ios27_icon_tint"
                         android:id="@+id/btn_edit"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:src="@drawable/editor_text_select_start"
                         android:contentDescription="@string/edit"/>
 
                     <ImageButton
+                app:tint="@color/ios27_icon_tint"
                         android:id="@+id/btn_file"
                         android:layout_width="48dp"
                         android:layout_height="match_parent"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ios27_icon_press"
+                android:stateListAnimator="@animator/ios27_press_scale_strong"
                         android:src="@drawable/baseline_more_vert_24"
                         android:contentDescription="@string/file_options"/>
 
@@ -84,18 +108,30 @@
             </com.google.android.material.appbar.MaterialToolbar>
         </com.google.android.material.appbar.AppBarLayout>
 
+        <!-- The code area is a rounded iOS "card": clipped to its outline so the
+             editor surface, gutter and selection never poke past the corners. -->
         <FrameLayout
             android:id="@+id/editor_container"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:layout_marginStart="10dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="10dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/ios27_editor_surface"
+            android:clipToOutline="true" />
 
     </LinearLayout>
 
     <LinearLayout
-        android:layout_width="280dp"
+        android:layout_width="292dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="?attr/colorSurface"
+        android:background="@drawable/bg_sidebar"
+        android:paddingStart="6dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp"
         android:orientation="vertical">
 
         <androidx.appcompat.widget.Toolbar

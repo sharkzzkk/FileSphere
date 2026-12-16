@@ -368,19 +368,33 @@ class DrawerContainer @JvmOverloads constructor(
             (style.shape.topEndRadiusDp.takeIf { it > 0f } ?: style.dimensions.cornerRadiusDp)
         val bottomEnd = if (fullScreen) 0f else style.shape.bottomEndRadiusDp
         val bottomStart = if (fullScreen) 0f else style.shape.bottomStartRadiusDp
+        // iOS 27 Liquid Glass: translucent body that is a touch lighter at the top edge
+        // (the "lens"), plus a 1dp specular rim. Full-screen mode stays flat/opaque.
+        val surfaceColor = colors.surface ?: Color.WHITE
+        val rimColor = (colors.primaryText ?: Color.WHITE).let { (it and 0x00FFFFFF) or 0x24000000 }
         sheet.background = GradientDrawable().apply {
-            setColor(colors.surface ?: Color.WHITE)
+            orientation = GradientDrawable.Orientation.TOP_BOTTOM
+            if (fullScreen) {
+                setColor(surfaceColor)
+            } else {
+                val top = (surfaceColor and 0x00FFFFFF) or 0xF4000000.toInt()
+                val bottom = (surfaceColor and 0x00FFFFFF) or 0xFA000000.toInt()
+                setColors(intArrayOf(top, bottom))
+            }
             cornerRadii = floatArrayOf(dp(topStart).toFloat(), dp(topStart).toFloat(),
                 dp(topEnd).toFloat(), dp(topEnd).toFloat(),
                 dp(bottomEnd).toFloat(), dp(bottomEnd).toFloat(),
                 dp(bottomStart).toFloat(), dp(bottomStart).toFloat())
             if (!fullScreen && style.shape.outlineWidthDp > 0f) {
                 setStroke(dp(style.shape.outlineWidthDp), colors.outline ?: (colors.primaryText ?: Color.GRAY))
+            } else if (!fullScreen) {
+                setStroke(dp(1f), rimColor)
             }
         }
+        // iOS grabber: 5dp tall capsule, quiet tertiary-label tint.
         handle.background = GradientDrawable().apply {
-            setColor(colors.secondaryText ?: Color.GRAY)
-            cornerRadius = dp(style.dimensions.handleHeightDp).toFloat()
+            setColor(((colors.secondaryText ?: Color.GRAY) and 0x00FFFFFF) or 0x73000000)
+            cornerRadius = dp(maxOf(style.dimensions.handleHeightDp, 5f)).toFloat()
         }
         title.setTextColor(colors.primaryText ?: Color.BLACK)
         title.textSize = style.typography.titleSizeSp

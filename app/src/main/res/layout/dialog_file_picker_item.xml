@@ -62,7 +62,7 @@
         android:layout_width="36dp"
         android:layout_height="36dp"
         android:padding="6dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/ios27_icon_press"
         android:src="@drawable/ic_circle_outline_24"
         android:contentDescription="@string/select" />
 
