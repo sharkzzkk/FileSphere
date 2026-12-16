@@ -15,7 +15,6 @@ import io.github.abdurazaaqmohammed.feature.dumper.PartitionDumperDialog;
 import io.github.abdurazaaqmohammed.feature.system.appops.AppOpsActivity;
 import io.github.abdurazaaqmohammed.feature.system.ocr.ScreenOcrActivity;
 import io.github.abdurazaaqmohammed.feature.system.shell.CommandShellActivity;
-import io.github.abdurazaaqmohammed.feature.system.shell.TerminalPackActivity;
 import io.github.abdurazaaqmohammed.feature.webpreview.ui.JavaScriptConsoleActivity;
 import io.github.abdurazaaqmohammed.feature.webpreview.ui.LiveReloadActivity;
 import io.github.abdurazaaqmohammed.feature.webpreview.ui.ProjectPreviewActivity;
@@ -79,8 +78,6 @@ public final class ToolLauncher {
             case "logcat" -> LogcatActivity.class;
             case "frida_console" -> FridaConsoleActivity.class;
             case "command_shell" -> CommandShellActivity.class;
-            case "apk_compiler" -> io.github.abdurazaaqmohammed.feature.apk.ApkCompilerActivity.class;
-            case "terminal_pack" -> TerminalPackActivity.class;
             case "app_ops" -> AppOpsActivity.class;
             case "process_monitor" -> ProcessMonitorActivity.class;
             case "set_edit" -> SetEditActivity.class;
@@ -111,10 +108,6 @@ public final class ToolLauncher {
             }
         } else if (destination == ToolsHubActivity.class && !"tools".equals(id)) {
             intent.putExtra(EXTRA_HUB_TOOL, id);
-        } else if (destination == io.github.abdurazaaqmohammed.feature.apk.ApkCompilerActivity.class) {
-            // no extras
-        } else if (destination == TerminalPackActivity.class) {
-            intent.putExtra(TerminalPackActivity.EXTRA_TERMINAL_PACK, true);
         } else if ((destination == LogcatActivity.class || destination == FridaConsoleActivity.class)
                 && (!(context instanceof BaseActivity) || EditorTasks.showEditorTasksInRecents(context))) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
