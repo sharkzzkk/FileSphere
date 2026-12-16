@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Terminal Extension — Documentação Técnica | X File Manager</title>
-  <meta name="description" content="Documentação técnica do Terminal Extension do X File Manager: Debian/PRoot, Bash/PTY, APT, Node.js/npm, Python, compatibilidade com bots de WhatsApp, supervisor bot e troubleshooting.">
+  <title>Terminal Extension — Documentação Técnica | FileSphere</title>
+  <meta name="description" content="Documentação técnica do Terminal Extension do FileSphere: Debian/PRoot, Bash/PTY, APT, Node.js/npm, Python, compatibilidade com bots de WhatsApp, supervisor bot e troubleshooting.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,10 +13,10 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="./index.html" aria-label="X File Manager - Início">
-        <img class="brand-logo" src="./assets/logo.png" alt="Logo do X File Manager">
+      <a class="brand" href="./index.html" aria-label="FileSphere - Início">
+        <img class="brand-logo" src="./assets/logo.svg" alt="Logo do FileSphere">
         <div>
-          <span class="brand-name">X File Manager</span>
+          <span class="brand-name">FileSphere</span>
           <span class="brand-tag">Documentação oficial do projeto</span>
         </div>
       </a>
@@ -54,7 +54,7 @@
         <div class="section-kicker">Documentação técnica</div>
         <h2>Terminal Extension</h2>
         <p>
-          O <strong>Terminal Extension</strong> é o ambiente Linux embutido no X File Manager. Ele executa um sistema <strong>Debian Trixie (slim)</strong>
+          O <strong>Terminal Extension</strong> é o ambiente Linux embutido no FileSphere. Ele executa um sistema <strong>Debian Trixie (slim)</strong>
           em espaço de usuário por meio de <strong>PRoot</strong>, com shell <strong>Bash</strong> persistente, suporte a <strong>PTY</strong> e interface no estilo Termux.
         </p>
         <p>
@@ -252,7 +252,7 @@ bot logs botzap -f</code></pre>
         <ul class="clean-list">
           <li><strong>Pareamento interativo:</strong> QR/código deve ser feito no modo interativo (primeiro plano).</li>
           <li><strong>Dependências nativas:</strong> módulos como canvas/binários específicos podem falhar no Android por restrições de <code>dlopen</code>/namespace ou ABI.</li>
-          <li><strong>Bateria/segundo plano:</strong> alguns fabricantes encerram apps em background. O X File Manager usa serviço foreground, mas a política do sistema pode variar.</li>
+          <li><strong>Bateria/segundo plano:</strong> alguns fabricantes encerram apps em background. O FileSphere usa serviço foreground, mas a política do sistema pode variar.</li>
           <li><strong>Armazenamento compartilhado:</strong> se <code>npm install</code> falhar por symlink/permissão no <code>/storage/emulated/0</code>, copie o projeto para <code>/root</code>.</li>
         </ul>
       </section>
@@ -566,9 +566,9 @@ bot stop meu-bot          # parar</code></pre>
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="./assets/logo.png" alt="Logo X File Manager">
+        <img src="./assets/logo.svg" alt="Logo FileSphere">
         <div>
-          <div class="footer-title">X File Manager</div>
+          <div class="footer-title">FileSphere</div>
           <div class="footer-text">Documentação técnica do Terminal Extension.<br>Build: __BUILD_SHA__ · __BUILD_TIME__</div>
         </div>
       </div>
