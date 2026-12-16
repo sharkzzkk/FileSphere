@@ -13,14 +13,14 @@ android {
         abortOnError = false
     }
     defaultConfig {
-        applicationId "com.shark.xfilemanager"
+        applicationId "com.filesphere.filemanager"
         minSdk 23
         // PRoot must execute Debian programs from the app-private writable rootfs.
         // Android blocks execve from writable app home for targetSdk >= 29.
         targetSdk 28
         multiDexEnabled true
-        versionCode 13
-        versionName "0.12.1"
+        versionCode 1
+        versionName "0.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
