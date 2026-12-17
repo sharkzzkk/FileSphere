@@ -5,7 +5,7 @@ plugins {
 apply from: rootProject.file('gradle/optional-codecs.gradle')
 
 android {
-    compileSdk 37
+    compileSdk 36
     lint {
         // Release lintVital runs ~2.5m across library dependencies; keep regular APK builds fast.
         checkReleaseBuilds = false
