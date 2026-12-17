@@ -19,9 +19,14 @@ package io.github.ratul.topactivity.ui;
 import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.util.Pair;
 import android.view.Gravity;
@@ -35,6 +40,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -46,8 +52,15 @@ import io.github.ratul.topactivity.services.ViewInfo;
 import io.github.ratul.topactivity.services.ViewNodeSnapshot;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 public class ViewInspectorDialog extends Dialog {
 
@@ -71,7 +84,7 @@ public class ViewInspectorDialog extends Dialog {
         this.overlayManager = overlayManager;
         this.clipboardManager = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         applyFoundView(found);
-        overlayManager.setInfoDialog(this);
+        if (overlayManager != null) overlayManager.setInfoDialog(this);
     }
 
     private void applyFoundView(AccessibilityMonitoringService.FoundView found) {
@@ -82,7 +95,7 @@ public class ViewInspectorDialog extends Dialog {
 
     public void updateFoundView(AccessibilityMonitoringService.FoundView found) {
         applyFoundView(found);
-        overlayManager.setHighlight(viewInfo.getBounds());
+        if (overlayManager != null) overlayManager.setHighlight(viewInfo.getBounds());
         rebuildContent();
     }
 
@@ -122,14 +135,16 @@ public class ViewInspectorDialog extends Dialog {
 
     @Override
     public void onBackPressed() {
-        overlayManager.clearHighlight();
+        if (overlayManager != null) overlayManager.clearHighlight();
         super.dismiss();
     }
 
     public void exitInspect() {
-        overlayManager.clearHighlight();
-        overlayManager.hide();
-        overlayManager.setInfoDialog(null);
+        if (overlayManager != null) {
+            overlayManager.clearHighlight();
+            overlayManager.hide();
+            overlayManager.setInfoDialog(null);
+        }
         super.dismiss();
     }
 
@@ -149,7 +164,7 @@ public class ViewInspectorDialog extends Dialog {
 
     @Override
     public void dismiss() {
-        overlayManager.setInfoDialog(null);
+        if (overlayManager != null) overlayManager.setInfoDialog(null);
         super.dismiss();
     }
 
@@ -229,14 +244,182 @@ public class ViewInspectorDialog extends Dialog {
         updateBarState(parentBtn, prevBtn, nextBtn, childBtn);
 
         TextView doneBtn = createBarButton(context, "✕", "Done");
+        TextView exportBtn = createBarButton(context, "⇩", context.getString(R.string.export_layout));
 
         bar.addView(parentBtn);
         bar.addView(prevBtn);
         bar.addView(nextBtn);
         bar.addView(childBtn);
+        bar.addView(exportBtn);
         bar.addView(doneBtn);
         doneBtn.setOnClickListener(v -> exitInspect());
+        exportBtn.setEnabled(rootSnapshot != null);
+        exportBtn.setAlpha(rootSnapshot != null ? 1f : 0.35f);
+        exportBtn.setOnClickListener(v -> exportLayoutZip(context));
         return bar;
+    }
+
+    /**
+     * Creates a portable copy instead of only copying the currently selected
+     * node.  The ZIP contains both a readable XML hierarchy and a JSON-like
+     * text dump with every attribute captured by AccessibilityNodeInfo.
+     */
+    private void exportLayoutZip(Context context) {
+        if (rootSnapshot == null) return;
+        String fileName = String.format(Locale.ROOT,
+                "filesphere-layout-%d.zip", System.currentTimeMillis());
+        ViewNodeSnapshot snapshot = rootSnapshot;
+        new Thread(() -> {
+            ExportTarget target = null;
+            try {
+                target = createExportTarget(context, fileName);
+                try (OutputStream output = target.output;
+                     ZipOutputStream zip = new ZipOutputStream(output)) {
+                zip.putNextEntry(new ZipEntry("layout.xml"));
+                Writer xml = new OutputStreamWriter(zip, "UTF-8");
+                xml.write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<layout>\n");
+                writeXmlNode(xml, snapshot, 1);
+                xml.write("</layout>\n");
+                xml.flush();
+                zip.closeEntry();
+
+                zip.putNextEntry(new ZipEntry("layout.txt"));
+                Writer text = new OutputStreamWriter(zip, "UTF-8");
+                writeTextNode(text, snapshot, 0);
+                text.flush();
+                zip.closeEntry();
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && target.uri != null) {
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    context.getContentResolver().update(target.uri, done, null, null);
+                }
+            } catch (Exception e) {
+                if (target != null) {
+                    if (target.uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        context.getContentResolver().delete(target.uri, null, null);
+                    } else if (target.file != null) {
+                        target.file.delete();
+                    }
+                }
+                showExportMessage(context, context.getString(R.string.export_layout_failed));
+                return;
+            }
+            Uri shareUri = target.uri != null ? target.uri
+                    : FileProvider.getUriForFile(context, context.getPackageName() + ".provider", target.file);
+            new android.os.Handler(context.getMainLooper()).post(() -> shareLayoutZip(context, shareUri));
+        }, "filesphere-layout-export").start();
+    }
+
+    private ExportTarget createExportTarget(Context context, String fileName) throws Exception {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri uri = context.getContentResolver().insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new IllegalStateException("Could not create Downloads entry");
+            OutputStream output = context.getContentResolver().openOutputStream(uri);
+            if (output == null) {
+                context.getContentResolver().delete(uri, null, null);
+                throw new IllegalStateException("Could not open Downloads entry");
+            }
+            return new ExportTarget(uri, null, output);
+        }
+
+        File base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        if (!base.exists() && !base.mkdirs()) {
+            throw new IllegalStateException("Could not create Downloads directory");
+        }
+        File file = new File(base, fileName);
+        return new ExportTarget(null, file, new FileOutputStream(file));
+    }
+
+    private static final class ExportTarget {
+        final Uri uri;
+        final File file;
+        final OutputStream output;
+
+        ExportTarget(Uri uri, File file, OutputStream output) {
+            this.uri = uri;
+            this.file = file;
+            this.output = output;
+        }
+    }
+
+    private void writeXmlNode(Writer out, ViewNodeSnapshot node, int depth) throws Exception {
+        indent(out, depth);
+        out.write("<node class=\"" + xml(node.className) + "\" id=\"" + xml(node.resourceId)
+                + "\" package=\"" + xml(node.packageName) + "\" text=\"" + xml(node.text)
+                + "\" contentDescription=\"" + xml(node.contentDescription) + "\" bounds=\""
+                + xml(node.bounds.toShortString()) + "\" visible=\"" + node.visible
+                + "\" enabled=\"" + node.enabled + "\" focusable=\"" + node.focusable
+                + "\" clickable=\"" + node.clickable + "\" checked=\"" + node.checked + "\">\n");
+        for (ViewNodeSnapshot child : node.children) writeXmlNode(out, child, depth + 1);
+        indent(out, depth);
+        out.write("</node>\n");
+    }
+
+    private void writeTextNode(Writer out, ViewNodeSnapshot node, int depth) throws Exception {
+        indent(out, depth);
+        out.write(node.path.length == 0 ? "root" : pathString(node.path));
+        out.write(" | class=" + safe(node.className) + " | id=" + safe(node.resourceId)
+                + " | package=" + safe(node.packageName) + " | text=" + safe(node.text)
+                + " | contentDescription=" + safe(node.contentDescription)
+                + " | bounds=" + node.bounds.toShortString() + " | visible=" + node.visible
+                + " | enabled=" + node.enabled + " | focusable=" + node.focusable
+                + " | clickable=" + node.clickable + " | longClickable=" + node.longClickable
+                + " | focused=" + node.focused + " | selected=" + node.selected
+                + " | checked=" + node.checked + "\n");
+        for (ViewNodeSnapshot child : node.children) writeTextNode(out, child, depth + 1);
+    }
+
+    private static void indent(Writer out, int depth) throws Exception {
+        for (int i = 0; i < depth; i++) out.write("  ");
+    }
+
+    private static String pathString(int[] path) {
+        StringBuilder result = new StringBuilder();
+        for (int index : path) result.append('/').append(index);
+        return result.toString();
+    }
+
+    private static String safe(String value) {
+        return value == null ? "" : value.replace('\n', ' ').replace('\r', ' ');
+    }
+
+    private static String xml(String value) {
+        return safe(value).replace("&", "&amp;").replace("\"", "&quot;")
+                .replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    private static String formatResourceId(String resourceId) {
+        if (resourceId == null || "No ID".equals(resourceId)) return "";
+        int slash = resourceId.lastIndexOf('/');
+        String name = slash >= 0 && slash + 1 < resourceId.length()
+                ? resourceId.substring(slash + 1) : resourceId;
+        return "  (R.id." + name + ")";
+    }
+
+    private void shareLayoutZip(Context context, Uri uri) {
+        try {
+            Intent share = new Intent(Intent.ACTION_SEND).setType("application/zip")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(Intent.createChooser(share, context.getString(R.string.export_layout))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            showExportMessage(context, context.getString(R.string.export_layout_failed));
+        }
+    }
+
+    private void showExportMessage(Context context, String message) {
+        new android.os.Handler(context.getMainLooper()).post(() -> {
+            View root = getWindow() != null ? getWindow().getDecorView().getRootView() : null;
+            if (root != null) Snackbar.make(root, message, Snackbar.LENGTH_LONG).show();
+        });
     }
 
     private View createChildrenSection(Context context) {
@@ -270,7 +453,7 @@ public class ViewInspectorDialog extends Dialog {
             String name = child.className != null ? child.className : "Unknown";
             int dot = name.lastIndexOf('.');
             if (dot >= 0) name = name.substring(dot + 1);
-            String id = child.resourceId != null && !"No ID".equals(child.resourceId) ? "  (R.id." + child.resourceId.split(File.separator)[1] + ")" : "";
+            String id = formatResourceId(child.resourceId);
             childRow.setText(context.getString(R.string.child_el_tx, name, id));
             childRow.setTextSize(13f);
             childRow.setTextColor(ContextCompat.getColor(context, R.color.md_theme_primary));

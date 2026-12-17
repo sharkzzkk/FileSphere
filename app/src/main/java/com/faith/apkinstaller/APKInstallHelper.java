@@ -94,7 +94,7 @@ public class APKInstallHelper {
 
     private int doWriteSession(int sessionId, InputStream inputStream) throws IOException {
         try (PackageInstaller.Session session = packageInstaller.openSession(sessionId);
-             OutputStream out = session.openWrite(UUID.randomUUID().toString(), 0, inputStream.available())) {
+             OutputStream out = session.openWrite(UUID.randomUUID().toString(), 0, -1)) {
             FileUtils.copyFile(inputStream, out);
             session.fsync(out);
             //Log.d(TAG, "Success: streamed " + total + " bytes");

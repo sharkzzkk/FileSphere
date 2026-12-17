@@ -80,11 +80,16 @@ public class InspectOverlayManager {
         );
         layoutParams.gravity = Gravity.CENTER;
 
-        windowManager.addView(overlay, layoutParams);
-        overlayView = overlay;
-        isInspecting = true;
-
-        overlay.startDrawingViewBoxes();
+        try {
+            windowManager.addView(overlay, layoutParams);
+            overlayView = overlay;
+            isInspecting = true;
+            overlay.startDrawingViewBoxes();
+        } catch (RuntimeException e) {
+            overlayView = null;
+            isInspecting = false;
+            if (onHideListener != null) onHideListener.run();
+        }
     }
 
     public void inspectViewAt(int x, int y) {
@@ -159,7 +164,10 @@ public class InspectOverlayManager {
         isInspecting = false;
         if (overlayView != null) {
             overlayView.stopDrawingViewBoxes();
-            windowManager.removeView(overlayView);
+            try {
+                windowManager.removeView(overlayView);
+            } catch (IllegalArgumentException | SecurityException ignored) {
+            }
             overlayView = null;
         }
         if (onHideListener != null) {
@@ -299,6 +307,7 @@ public class InspectOverlayManager {
                 }
                 newBoxes = collectViewBoxes(root);
                 AccessibilityMonitoringService.recycleSubtree(root);
+                root.recycle();
             }
 
             if (!newBoxes.isEmpty() && newBoxes.size() != lastViewCount) {

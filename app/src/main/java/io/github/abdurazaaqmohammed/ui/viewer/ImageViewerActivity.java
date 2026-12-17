@@ -388,7 +388,7 @@ public class ImageViewerActivity extends BaseActivity {
 
     private Uri getFileUri(String path) {
         return FileProvider.getUriForFile(this,
-                "com.shark.xfilemanager.provider", new File(path));
+                getPackageName() + ".provider", new File(path));
     }
 
     private void shareImage(int pos) {

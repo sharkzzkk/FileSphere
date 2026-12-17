@@ -49,7 +49,6 @@ import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
 public final class DrawablePreviewDialog {
 
     private static final int RENDER_PX = 768;
-    private static final String AUTHORITY = "com.shark.xfilemanager.provider";
 
     private DrawablePreviewDialog() {
     }
@@ -386,7 +385,7 @@ public final class DrawablePreviewDialog {
                             throw new IllegalStateException("compress");
                         }
                     }
-                    Uri uri = FileProvider.getUriForFile(activity, AUTHORITY, png);
+                    Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".provider", png);
                     Intent send = new Intent(Intent.ACTION_SEND);
                     send.setType("image/png");
                     send.putExtra(Intent.EXTRA_STREAM, uri);

@@ -294,7 +294,9 @@ public class StorageDocumentsProvider extends DocumentsProvider {
             throws FileNotFoundException {
         Context context = getContext();
         File parent = fileForDocId(parentDocumentId);
+        validateDisplayName(displayName);
         File target = new File(parent, displayName);
+        ensureChildOf(parent, target);
         boolean elevated = PrivilegeManager.Files.needsShellAccess(context, parent.getAbsolutePath());
         try {
             if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mimeType)) {
@@ -328,7 +330,9 @@ public class StorageDocumentsProvider extends DocumentsProvider {
     public String renameDocument(String documentId, String displayName) throws FileNotFoundException {
         Context context = getContext();
         File file = fileForDocId(documentId);
+        validateDisplayName(displayName);
         File target = new File(file.getParentFile(), displayName);
+        ensureChildOf(file.getParentFile(), target);
         boolean elevated = PrivilegeManager.Files.needsShellAccess(context, file.getAbsolutePath());
         try {
             PrivilegeManager.Files.rename(context, documentId, target.getAbsolutePath(), elevated);
@@ -451,6 +455,27 @@ public class StorageDocumentsProvider extends DocumentsProvider {
             throw new FileNotFoundException("Failed to resolve " + documentId + ": " + e.getMessage());
         }
         throw new FileNotFoundException(documentId + " is outside the exported roots");
+    }
+
+    private static void validateDisplayName(String displayName) throws FileNotFoundException {
+        if (displayName == null || displayName.isEmpty() || ".".equals(displayName)
+                || "..".equals(displayName) || displayName.indexOf('/') >= 0
+                || displayName.indexOf('\\') >= 0) {
+            throw new FileNotFoundException("Invalid document name");
+        }
+    }
+
+    private static void ensureChildOf(File parent, File target) throws FileNotFoundException {
+        if (parent == null) throw new FileNotFoundException("Missing parent directory");
+        try {
+            String parentPath = parent.getCanonicalPath();
+            String targetPath = target.getCanonicalPath();
+            if (!targetPath.startsWith(prefixOf(parentPath))) {
+                throw new FileNotFoundException("Document path escapes its parent");
+            }
+        } catch (IOException e) {
+            throw new FileNotFoundException("Could not validate document path: " + e.getMessage());
+        }
     }
 
     private boolean isExportedBase(File file) {

@@ -654,6 +654,8 @@ Layout Inspector
     <string name="inspect_stopped">Inspect mode stopped</string>
     <string name="view_package">Package</string>
     <string name="copied_to_clipboard">Copied %1$s</string>
+    <string name="export_layout">Export ZIP</string>
+    <string name="export_layout_failed">Could not export layout</string>
     <string name="notification_channel_name">Activity Info</string>
     <string name="notification_channel_description">Shows current activity info</string>
     <string name="restart_required">Restart Required</string>

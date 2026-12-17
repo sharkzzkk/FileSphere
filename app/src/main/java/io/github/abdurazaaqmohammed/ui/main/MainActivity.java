@@ -4356,19 +4356,22 @@ public class MainActivity extends BaseActivity implements PaneNavigationControll
         }
         sidebar.unregister();
         if (isServiceBound) {
-            getApplicationContext().unbindService(serviceConnection);
+            try {
+                getApplicationContext().unbindService(serviceConnection);
+            } catch (Exception ignored) {
+            }
             isServiceBound = false;
-            // This activity owns the layout-inspector session (see
-            // startLayoutInspector): stop its sticky UsageStats polling so it
-            // doesn't keep running in the background after the app is gone.
-            try {
-                stopService(new Intent(this, PackageMonitoringService.class));
-            } catch (Exception ignored) {
-            }
-            try {
-                DataRepository.getInstance().updateStatus(false);
-            } catch (Exception ignored) {
-            }
+        }
+        // This activity owns the layout-inspector session (see
+        // startLayoutInspector): always stop its sticky polling service,
+        // including the window between startService() and onServiceConnected().
+        try {
+            stopService(new Intent(this, PackageMonitoringService.class));
+        } catch (Exception ignored) {
+        }
+        try {
+            DataRepository.getInstance().updateStatus(false);
+        } catch (Exception ignored) {
         }
         super.onDestroy();
     }

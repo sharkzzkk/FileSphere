@@ -72,9 +72,23 @@ public class ApkInstallDialogHelper {
     }
 
     public void installSplitApks(List<File> apkFiles, String archiveName) {
+        if (apkFiles == null || apkFiles.isEmpty()) {
+            new ErrorUtil(activity).showError("No APK files were selected");
+            return;
+        }
+        List<File> validApks = new ArrayList<>();
+        for (File apk : apkFiles) {
+            if (apk != null && apk.isFile() && apk.getName().toLowerCase(Locale.ROOT).endsWith(".apk")) {
+                validApks.add(apk);
+            }
+        }
+        if (validApks.isEmpty()) {
+            new ErrorUtil(activity).showError("The selected APK files are no longer available");
+            return;
+        }
         String appName = archiveName != null ? archiveName : "Split APK";
-        File firstApk = baseSplitApk(apkFiles);
-        confirmThenInstall(new ArrayList<>(apkFiles), appName, firstApk);
+        File firstApk = baseSplitApk(validApks);
+        confirmThenInstall(validApks, appName, firstApk);
     }
 
     /**
@@ -96,9 +110,9 @@ public class ApkInstallDialogHelper {
             }
         }
         // Fallback: the base APK is almost always larger than localized/config splits
-        File largest = apkFiles.get(0);
+        File largest = null;
         for (File f : apkFiles) {
-            if (f != null && f.length() > largest.length()) {
+            if (f != null && (largest == null || f.length() > largest.length())) {
                 largest = f;
             }
         }

@@ -86,27 +86,25 @@ public class AccessibilityMonitoringService extends AccessibilityService {
     public FoundView findViewAt(int x, int y) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return null;
-        int[] pathHolder = new int[1];
-        findViewAtRecursive(root, x, y, new int[0], pathHolder);
-        if (finalPath == null) {
+        try {
+            int[][] foundPath = new int[1][];
+            findViewAtRecursive(root, x, y, new int[0], foundPath);
+            if (foundPath[0] == null) return null;
+
+            int[] path = foundPath[0];
+            ViewNodeSnapshot rootSnapshot = snapshot(root, new int[0]);
+            ViewNodeSnapshot found = navigateToPath(rootSnapshot, path);
+            if (found == null) return null;
+            ViewInfo info = getViewInfo(found, path);
+            return new FoundView(info, path, rootSnapshot);
+        } finally {
             recycleSubtree(root);
-            return null;
+            root.recycle();
         }
-        int[] path = finalPath;
-        finalPath = null;
-
-        ViewNodeSnapshot rootSnapshot = snapshot(root, new int[0]);
-
-        recycleSubtree(root);
-        ViewNodeSnapshot found = navigateToPath(rootSnapshot, path);
-        if (found == null) return null;
-        ViewInfo info = getViewInfo(found, path);
-        return new FoundView(info, path, rootSnapshot);
     }
 
-    private static int[] finalPath;
-
-    private void findViewAtRecursive(AccessibilityNodeInfo node, int x, int y, int[] prefix, int[] pathLen) {
+    private void findViewAtRecursive(AccessibilityNodeInfo node, int x, int y,
+                                     int[] prefix, int[][] foundPath) {
         Rect bounds = new Rect();
         node.getBoundsInScreen(bounds);
 
@@ -120,14 +118,13 @@ public class AccessibilityMonitoringService extends AccessibilityService {
             int[] childPath = new int[prefix.length + 1];
             System.arraycopy(prefix, 0, childPath, 0, prefix.length);
             childPath[prefix.length] = i;
-            findViewAtRecursive(child, x, y, childPath, pathLen);
-            if (finalPath != null) {
+            findViewAtRecursive(child, x, y, childPath, foundPath);
+            if (foundPath[0] != null) {
                 return;
             }
         }
 
-        finalPath = prefix;
-        pathLen[0] = prefix.length;
+        foundPath[0] = prefix;
     }
 
     private static ViewNodeSnapshot snapshot(AccessibilityNodeInfo node, int[] path) {
@@ -139,8 +136,13 @@ public class AccessibilityMonitoringService extends AccessibilityService {
         location[1] = bounds.top;
 
         AccessibilityNodeInfo parent = node.getParent();
-        String parentClass = parent != null && parent.getClassName() != null
-                ? parent.getClassName().toString() : "null";
+        String parentClass;
+        try {
+            parentClass = parent != null && parent.getClassName() != null
+                    ? parent.getClassName().toString() : "null";
+        } finally {
+            if (parent != null) parent.recycle();
+        }
 
         String viewIdResourceName = node.getViewIdResourceName();
         CharSequence pkgNameSeq = node.getPackageName();

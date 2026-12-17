@@ -490,15 +490,7 @@ public class ApkCompilerActivity extends BaseActivity {
 
     private void installApk() {
         if (outputApk == null || !outputApk.exists()) return;
-        try {
-            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".provider", outputApk);
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(uri, "application/vnd.android.package-archive");
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Exception e) {
-            new ErrorUtil(this).showError(e);
-        }
+        InstallUtil.installApk(this, outputApk);
     }
 
     private void openOutputFolder() {
